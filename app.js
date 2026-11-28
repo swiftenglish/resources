@@ -22,7 +22,7 @@ const icons={
 'folder':'<path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/>',
 'notebook-pen':'<path d="M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h10M8 2v20M12 7h6M12 11h4"/><path d="m14 19 6-6 2 2-6 6-3 1 1-3Z"/>',
 'search':'<circle cx="10.9" cy="10.9" r="7"/><path d="m16 16 5 5"/>',
-'arrow-right':'<path d="M5 12h14m-7-7 7 7-7 7"/>','arrow-up-right':'<path d="M7 17 17 7M7 7h10v10"/>','chevron-right':'<path d="m9 18 6-6-6-6"/>',
+'arrow-left':'<path d="M19 12H5m7-7-7 7 7 7"/>','arrow-right':'<path d="M5 12h14m-7-7 7 7-7 7"/>','arrow-up-right':'<path d="M7 17 17 7M7 7h10v10"/>','chevron-right':'<path d="m9 18 6-6-6-6"/>',
 'check-circle':'<circle cx="12" cy="12" r="10"/><path d="m8 12 3 3 5-6"/>','check':'<path d="m5 12 4 4L19 6"/>','plus':'<path d="M12 5v14M5 12h14"/>','x':'<path d="M18 6 6 18M6 6l12 12"/>','trash-2':'<path d="M3 6h18M8 6V4h8v2m3 0-1 15H6L5 6M10 10v7M14 10v7"/>',
 'clipboard-list':'<rect x="5" y="4" width="14" height="18" rx="2"/><path d="M9 4V2h6v2M9 10h6M9 15h6"/>',
 'sliders-horizontal':'<path d="M4 7h16M4 17h16M8 4v6m8 4v6"/>','clock-3':'<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
@@ -53,7 +53,7 @@ function load(){
   };
  }catch(e){return defaults}
 }
-let state=load();const ui={view:document.documentElement.dataset.startView||'home',level:'All',category:'All',query:'',collectionLevel:'All',collectionQuery:'',collectionAvailability:'All',editingId:null,draftResource:null};
+let state=load();const ui={view:document.documentElement.dataset.startView||'home',level:'All',category:'All',query:'',collectionLevel:'All',collectionQuery:'',collectionAvailability:'All',booksQuery:'',booksLevel:'All',courseId:null,editingId:null,draftResource:null};
 // Browser-local resources cannot bypass the official teacher-owned catalogue.
 const approvedLocalUrl=url=>CATALOGUE.some(r=>r.url===url||(r.children||[]).some(c=>c.url===url));
 const all=()=>[...CATALOGUE,...state.custom.filter(x=>approvedLocalUrl(x.url))];
@@ -62,7 +62,21 @@ const saved=id=>state.savedIds.includes(id);
 function persist(){try{localStorage.setItem(STORAGE,JSON.stringify(state));return true}catch(e){toast('Unable to save in this browser. Try a smaller image or export your covers.');return false}}
 function toast(msg){const x=document.getElementById('toast');x.textContent=msg;x.classList.add('show');clearTimeout(window.__swiftToast);window.__swiftToast=setTimeout(()=>x.classList.remove('show'),2700)}
 function hydrateIcons(el=document){el.querySelectorAll('[data-icon]').forEach(x=>x.innerHTML=I(x.dataset.icon))}
-function setView(view,opts={}){if(!['home','library','collections','answers','planner','saved'].includes(view))view='home';const previous=ui.view;ui.view=view;if(view==='library'&&previous==='answers'&&!opts.level&&!opts.category){ui.category='All';ui.query=''}if(opts.level){ui.level=opts.level;ui.category='All';ui.query=''}if(opts.category){ui.category=opts.category;ui.level='All';ui.query=''}render();closeMenu();window.scrollTo({top:0,behavior:'instant'});try{history.replaceState(null,'','#'+view)}catch(e){}}
+function setView(view,opts={}){
+ if(!['home','books','course','library','collections','answers','planner','saved'].includes(view))view='home';
+ const previous=ui.view;
+ if(view==='course'){
+  const selected=byId(opts.courseId||ui.courseId);
+  if(!selected||selected.category!=='Books & trainers')view='books';
+  else ui.courseId=selected.id;
+ }
+ ui.view=view;
+ if(view==='library'&&previous==='answers'&&!opts.level&&!opts.category){ui.category='All';ui.query=''}
+ if(opts.level){ui.level=opts.level;ui.category='All';ui.query=''}
+ if(opts.category){ui.category=opts.category;ui.level='All';ui.query=''}
+ render();closeMenu();window.scrollTo({top:0,behavior:'instant'});
+ try{history.replaceState(null,'','#'+(view==='course'?'course/'+encodeURIComponent(ui.courseId):view))}catch(e){}
+}
 function closeMenu(){document.getElementById('sidebar').classList.remove('open');document.getElementById('overlay').hidden=true}
 function header(eyebrow,title,desc,actions=''){return `<div class="page-heading"><div><p class="eyebrow">${eyebrow}</p><h1>${title}</h1><p>${desc}</p></div>${actions?`<div class="heading-actions">${actions}</div>`:''}</div>`}
 function categoryIcon(r){if(r.category==='Audio & listening')return 'headphones';if(r.category==='Answer keys & scripts')return r.kind==='Answer key'?'key-round':'file-text';if(r.category==='Books & trainers')return 'book-open';if(r.category==='Exam & skills')return 'file-check';return r.format==='file'?'file-text':'folder'}
@@ -134,46 +148,145 @@ function coverMarkup(r){
  const type=r.category==='Audio & listening'?'Audio':r.category==='Answer keys & scripts'?'Teacher key':r.category==='Books & trainers'?'Book cover':r.category==='Exam & skills'?'Exam materials':'Folder';
  return `<div class="resource-media ${tone(r)} ${hasCover?'has-cover':''}">${image}<div class="resource-media-fallback"><span class="resource-media-icon">${I(categoryIcon(r))}</span><span class="resource-media-level">${esc(r.level)}</span></div><span class="resource-media-tag">${esc(type)}</span><button type="button" class="resource-cover-action" data-cover="${esc(r.id)}" aria-label="Set cover for ${esc(r.title)}">${I('edit-3','icon-sm')} Cover</button></div>`;
 }
-function card(r,featured=false){const c=esc(r.id);return `<article class="resource-card ${featured?'feature-card':''}">${coverMarkup(r)}<div class="card-upper"><div class="resource-icon ${tone(r)}">${I(categoryIcon(r))}</div><button class="bookmark-toggle ${saved(r.id)?'active':''}" data-bookmark="${c}" title="${saved(r.id)?'Remove bookmark':'Save bookmark'}" aria-label="Bookmark ${esc(r.title)}">${I('bookmark')}</button></div><p class="mini-eyebrow">${esc(r.category)} · ${esc(r.level)}</p><h3>${esc(r.title)}</h3><p class="card-desc">${esc(kindSummary(r))}</p><div class="card-labels"><span class="chip chip-level">${esc(r.level)}</span><span class="chip">${esc(r.kind)}</span>${r.itemCount!==undefined&&r.itemCount!==null?`<span class="chip">${r.itemCount} ${r.itemCount===1?'item':'items'}</span>`:''}${r.format==='file'?`<span class="chip chip-auth">Direct file</span>`:''}</div><div class="card-footer"><button class="btn btn-quiet btn-small" data-detail="${c}">${I('files')} Details</button><a class="btn btn-outline btn-small" data-track="${c}" href="${safeHref(r.url)}" target="_blank" rel="noopener noreferrer">Open Drive ${I('arrow-up-right')}</a></div></article>`}
+function card(r,featured=false){const c=esc(r.id);return `<article class="resource-card ${featured?'feature-card':''}">${coverMarkup(r)}<div class="card-upper"><div class="resource-icon ${tone(r)}">${I(categoryIcon(r))}</div><button class="bookmark-toggle ${saved(r.id)?'active':''}" data-bookmark="${c}" title="${saved(r.id)?'Remove bookmark':'Save bookmark'}" aria-label="Bookmark ${esc(r.title)}">${I('bookmark')}</button></div><p class="mini-eyebrow">${esc(r.category)} · ${esc(r.level)}</p><h3>${esc(r.title)}</h3><p class="card-desc">${esc(kindSummary(r))}</p><div class="card-labels"><span class="chip chip-level">${esc(r.level)}</span><span class="chip">${esc(r.kind)}</span>${r.itemCount!==undefined&&r.itemCount!==null?`<span class="chip">${r.itemCount} ${r.itemCount===1?'item':'items'}</span>`:''}${r.format==='file'?`<span class="chip chip-auth">Direct file</span>`:''}</div><div class="card-footer"><button class="btn btn-quiet btn-small" ${r.category==='Books & trainers'?'data-course':'data-detail'}="${c}">${I(r.category==='Books & trainers'?'book-open':'files')} ${r.category==='Books & trainers'?'View materials':'Details'}</button><a class="btn btn-outline btn-small" data-track="${c}" href="${safeHref(r.url)}" target="_blank" rel="noopener noreferrer">Open Drive ${I('arrow-up-right')}</a></div></article>`}
 function counts(){return {folders:CATALOGUE.filter(x=>x.format==='folder').length,files:CATALOGUE.filter(x=>x.format==='file').length,saved:state.savedIds.length,plans:state.lessons.length}}
 
+
+function coursebooks(){return CATALOGUE.filter(r=>r.category==='Books & trainers'&&r.format==='folder').slice().sort((a,b)=>{
+ const weight={A1:1,A2:2,B1:3,B2:4,C1:5,C2:6,IELTS:7,PAU:8};
+ return (weight[a.level]||9)-(weight[b.level]||9)||a.title.localeCompare(b.title);
+})}
+function bookTile(r){
+ const id=esc(r.id);
+ const children=Array.isArray(r.children)?r.children.length:0;
+ return `<article class="book-tile">
+  <div class="book-tile-media">
+   ${coverMarkup(r)}
+   <button type="button" class="book-media-open" data-course="${id}" aria-label="View materials for ${esc(r.title)}"></button>
+  </div>
+  <div class="book-tile-copy">
+   <span class="book-level">${esc(r.level)} · ${children?children+' indexed sections':'Course collection'}</span>
+   <button type="button" class="book-title" data-course="${id}">${esc(r.title)}</button>
+   <div class="book-tile-bottom">
+    <button type="button" class="book-open" data-course="${id}">View materials ${I('arrow-right','icon-sm')}</button>
+    <button type="button" class="book-save ${saved(r.id)?'is-saved':''}" data-bookmark="${id}" aria-label="${saved(r.id)?'Remove bookmark':'Save coursebook'}" title="Save coursebook">${I('bookmark','icon-sm')}</button>
+   </div>
+  </div>
+ </article>`;
+}
+function bookResults(){
+ const needle=ui.booksQuery.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+ return coursebooks().filter(r=>(ui.booksLevel==='All'||r.level===ui.booksLevel)&&(!needle||[r.title,r.level,r.note,...(r.children||[]).map(c=>c.title)].join(' ').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').includes(needle)));
+}
+function booksView(){
+ const books=coursebooks();
+ const levels=['All','B1','B2','C1','C2','IELTS','PAU'];
+ return `<div class="book-library-page">
+  <div class="book-library-intro">
+   <p class="editorial-kicker">SWIFT ENGLISH / MY LIBRARY</p>
+   <h1>Coursebook collection</h1>
+   <p>Choose a book to see the materials already linked to that edition. Search by title or examination level.</p>
+  </div>
+  <div class="book-library-toolbar">
+   <label class="book-search">${I('search','icon-sm')}<input id="bookSearch" type="search" value="${esc(ui.booksQuery)}" placeholder="Find a coursebook, trainer or edition" aria-label="Search coursebooks"></label>
+   <button class="btn btn-outline" data-manage-covers>${I('edit-3','icon-sm')} Manage covers</button>
+  </div>
+  <div class="book-level-tabs" role="group" aria-label="Examination level">
+   ${levels.map(level=>`<button type="button" data-books-level="${level}" class="${ui.booksLevel===level?'selected':''}" aria-pressed="${ui.booksLevel===level}">${level==='All'?'All levels':level}</button>`).join('')}
+  </div>
+  <div class="book-library-count" id="bookResultsCount">${books.length} coursebook collections</div>
+  <div class="book-shelf" id="bookShelf"></div>
+  <div class="book-catalogue-note">${I('shield-check','icon-sm')} Only verified school-owned Google Drive links are shown. Items not separately indexed remain inside their original Drive folders.</div>
+ </div>`;
+}
+function updateBookShelf(){
+ const shelf=document.getElementById('bookShelf');if(!shelf)return;
+ const items=bookResults();
+ const count=document.getElementById('bookResultsCount');if(count)count.textContent=items.length+' of '+coursebooks().length+' coursebook collections';
+ shelf.innerHTML=items.length?items.map(bookTile).join(''):`<div class="book-empty"><h2>No matching coursebooks</h2><p>Try a different title or level.</p><button type="button" class="btn btn-outline" data-books-reset>Clear search</button></div>`;
+}
+function resourceGroup(child){
+ const title=(child.title||'').toLowerCase();
+ if(/work\s?book|\bwb\b/.test(title))return 'Workbook';
+ if(/student.?s? book|\bsb\b|coursebook/.test(title))return "Student's Book";
+ if(/audio|listening|sound|tracks?|\.mp3|(?:^|\s)cd\s?\d/.test(title))return 'Audio & listening';
+ if(/answer|script|teacher.?s?|key\b|marking/.test(title))return 'Answer keys & teacher materials';
+ if(/test|exam|practice|mock|assessment|unit|term|booster/.test(title))return 'Tests & practice';
+ return 'Other resources';
+}
+function courseResourceRow(child){
+ const label=esc(child.title||'Linked resource');
+ const icon=resourceGroup(child)==='Audio & listening'?'headphones':resourceGroup(child)==='Tests & practice'?'file-check':resourceGroup(child)==='Answer keys & teacher materials'?'key-round':'folder';
+ return `<a class="course-resource-row" href="${safeHref(child.url)}" target="_blank" rel="noopener noreferrer"><span class="course-resource-icon">${I(icon,'icon-sm')}</span><span class="course-resource-name">${label}<small>${esc(child.kind||'Google Drive resource')}</small></span>${I('arrow-up-right','icon-sm')}</a>`;
+}
+function coursePage(){
+ const r=byId(ui.courseId);
+ if(!r||r.category!=='Books & trainers')return booksView();
+ const related=coursebooks().filter(x=>x.id!==r.id&&x.level===r.level).slice(0,4);
+ const sections=Array.isArray(r.children)?r.children:[];
+ const groupLabels=["Student's Book",'Workbook','Audio & listening','Answer keys & teacher materials','Tests & practice','Other resources'];
+ const groups=groupLabels.map(label=>({label,items:sections.filter(child=>resourceGroup(child)===label)})).filter(x=>x.items.length);
+ return `<div class="course-page">
+  <button type="button" class="course-back" data-view="books">${I('arrow-left','icon-sm')} Back to coursebooks</button>
+  <div class="course-hero">
+   <div class="course-cover">${coverMarkup(r)}</div>
+   <div class="course-hero-copy">
+    <p class="editorial-kicker">COURSEBOOK / ${esc(r.level)}</p>
+    <h1>${esc(r.title)}</h1>
+    <p>${esc(r.note||'School teaching materials linked from Google Drive.')}</p>
+    <div class="course-hero-meta"><span>${esc(r.level)}</span><span>${sections.length} indexed resources</span><span>Approved school Drive</span></div>
+    <div class="course-hero-actions">
+     <a class="btn btn-primary" href="${safeHref(r.url)}" target="_blank" rel="noopener noreferrer">Open course folder ${I('arrow-up-right','icon-sm')}</a>
+     <button type="button" class="btn btn-outline" data-detail="${esc(r.id)}">Details & teaching notes</button>
+     <button type="button" class="btn btn-quiet" data-bookmark="${esc(r.id)}">${I('bookmark','icon-sm')} ${saved(r.id)?'Saved':'Save course'}</button>
+    </div>
+   </div>
+  </div>
+  <div class="course-content">
+   <section class="course-content-main" aria-labelledby="courseMaterialsTitle">
+    <div class="course-content-heading"><p class="editorial-index">AVAILABLE MATERIALS</p><h2 id="courseMaterialsTitle">Resources for this edition</h2><p>Only individually indexed and verified links are listed below. Open the course folder to explore anything not yet indexed.</p></div>
+    ${groups.length?groups.map(group=>`<section class="course-material-group"><h3>${esc(group.label)} <span>${group.items.length}</span></h3><div class="course-resource-list">${group.items.map(courseResourceRow).join('')}</div></section>`).join(''):`<div class="course-no-children">${I('folder','icon-lg')}<h3>Browse the course folder</h3><p>This collection does not yet have individually indexed resources. Its approved Drive folder is available using the button above.</p></div>`}
+   </section>
+   <aside class="course-content-aside">
+    <div class="course-aside-panel"><p class="editorial-index">IN YOUR WORKSPACE</p><h3>Prepare a lesson</h3><p>Add this coursebook to a lesson plan, or bookmark it for later.</p><button type="button" class="btn btn-outline" data-attach-resource="${esc(r.id)}">Use in lesson plan ${I('arrow-right','icon-sm')}</button></div>
+    <div class="course-aside-panel safety"><h3>${I('shield-check','icon-sm')} Source and access</h3><p>The linked folder is included in the approved Swift Teachers catalogue. Individual Drive files may have their own permissions; check before sharing.</p></div>
+   </aside>
+  </div>
+  ${related.length?`<section class="course-related"><div class="editorial-section-heading"><div><p class="editorial-index">OTHER ${esc(r.level)} MATERIALS</p><h2>More coursebooks at this level</h2><p>These are separate collections, not necessarily resources for the same edition.</p></div></div><div class="book-shelf">${related.map(bookTile).join('')}</div></section>`:''}
+ </div>`;
+}
 function home(){
- const featuredBooks=CATALOGUE.filter(r=>r.category==='Books & trainers');
- const byLevel=['B1','B2','C1','C2'].map(level=>featuredBooks.find(r=>r.level===level)).filter(Boolean);
- const spotlight=[...byLevel,...featuredBooks.filter(r=>!byLevel.includes(r))].slice(0,4);
- const upcoming=state.lessons.filter(x=>x.date&&x.date>=new Date().toISOString().slice(0,10)).sort((a,b)=>a.date.localeCompare(b.date)).slice(0,3);
+ const books=coursebooks();
+ const favs=books.filter(r=>saved(r.id));
+ const representativeLevels=['B1','B2','C1','C2','IELTS','PAU'];
+ const representatives=representativeLevels.map(level=>books.find(r=>r.level===level)).filter(Boolean);
+ const spotlight=[...new Map([...favs,...representatives,...books].map(r=>[r.id,r])).values()].slice(0,6);
  const levelLinks=[['B1','Preliminary'],['B2','First'],['C1','Advanced'],['C2','Proficiency'],['IELTS','IELTS'],['PAU','Aragón']];
- return `<div class="editorial-home">
-   <section class="editorial-masthead" aria-labelledby="libraryMasthead">
-     <div class="masthead-meta"><span>SWIFT ENGLISH SCHOOL</span><span>STAFF LIBRARY · 2026</span></div>
-     <div class="masthead-content"><div class="masthead-main">
-       <p class="editorial-kicker">THE TEACHING COLLECTION</p>
-       <h1 id="libraryMasthead">Resources for the classroom.</h1>
-       <p class="masthead-description">Coursebooks, exam materials, audio and teacher resources, organised for everyday use.</p>
-       <div class="masthead-actions"><button class="btn btn-primary" data-view="library">Browse the library ${I('arrow-right')}</button><button class="btn btn-outline" data-view="collections">Explore exam collections</button><button class="btn btn-outline" data-view="planner">Open lesson planner</button></div>
-     </div><div class="masthead-aside" aria-label="Library index"><span class="masthead-aside-label">THE COLLECTION</span><strong>${CATALOGUE.length}</strong><span>linked resources<br>across Cambridge, IELTS and PAU</span></div></div>
-   </section>
-   <section class="editorial-levels" aria-labelledby="levelHeading">
-     <div class="editorial-section-heading compact"><div><p class="editorial-index">01 / BROWSE</p><h2 id="levelHeading">By examination level</h2></div></div>
-     <div class="level-directory">
-     ${levelLinks.map(([level,label],i)=>`<button class="directory-level" data-level-shortcut="${level}"><span class="directory-number">${String(i+1).padStart(2,'0')}</span><strong>${level}</strong><span class="directory-label">${label}</span>${I('arrow-up-right','icon-sm')}</button>`).join('')}
-     </div>
-   </section>
-   <section class="editorial-shelf" aria-labelledby="shelfHeading">
-     <div class="editorial-section-heading"><div><p class="editorial-index">02 / SELECTED MATERIALS</p><h2 id="shelfHeading">From the shelves</h2><p>Start with a course collection or explore the complete resource index.</p></div><button class="text-link" data-category-shortcut="Books & trainers">All coursebooks ${I('arrow-right')}</button></div>
-     <div class="cards-grid home-shelf">${spotlight.map(r=>card(r,true)).join('')}</div>
-   </section>
-   <section class="editorial-tools" aria-labelledby="toolsHeading">
-     <div class="editorial-section-heading"><div><p class="editorial-index">03 / DAILY WORK</p><h2 id="toolsHeading">What do you need?</h2></div></div>
-     <div class="editorial-tool-grid">
-       <button class="editorial-tool" data-category-shortcut="Audio & listening"><span class="tool-index">01</span><span class="tool-copy"><strong>Listening & audio</strong><small>Tracks, scripts and practice tests</small></span>${I('arrow-up-right','icon-sm')}</button>
-       <button class="editorial-tool" data-view="answers"><span class="tool-index">02</span><span class="tool-copy"><strong>Answer keys</strong><small>Keys, marking materials and teacher packs</small></span>${I('arrow-up-right','icon-sm')}</button>
-       <button class="editorial-tool" data-view="planner"><span class="tool-index">03</span><span class="tool-copy"><strong>Lesson planning</strong><small>Prepare and print a lesson outline</small></span>${I('arrow-up-right','icon-sm')}</button>
-       <button class="editorial-tool" data-view="saved"><span class="tool-index">04</span><span class="tool-copy"><strong>Saved resources</strong><small>Your frequently used materials</small></span>${I('arrow-up-right','icon-sm')}</button>
-     </div>
-   </section>
-   ${upcoming.length?`<section class="editorial-schedule"><div class="editorial-section-heading"><div><p class="editorial-index">04 / PLANNER</p><h2>Upcoming lessons</h2></div><button class="text-link" data-view="planner">View planner ${I('arrow-right')}</button></div><div class="list-panel">${upcoming.map(x=>lessonListRow(x)).join('')}</div></section>`:''}
-   <div class="editorial-footnote"><span>ABOUT THESE MATERIALS</span><p>This library lists only Drive links verified as owned by the school’s teachers account. Other teaching materials will return after ownership checks and migration.</p></div>
+ const upcoming=state.lessons.filter(x=>x.date&&x.date>=new Date().toISOString().slice(0,10)).sort((a,b)=>a.date.localeCompare(b.date)).slice(0,3);
+ return `<div class="editorial-home teacher-home">
+  <section class="teacher-home-heading">
+   <p class="editorial-kicker">SWIFT ENGLISH / TEACHER LIBRARY</p>
+   <div class="teacher-home-title"><div><h1>My library</h1><p>Find your coursebook and open the teaching materials you need.</p></div><button type="button" class="btn btn-primary" data-view="books">Browse all coursebooks ${I('arrow-right','icon-sm')}</button></div>
+  </section>
+  <section class="teacher-home-shelf" aria-labelledby="myBooksTitle">
+   <div class="editorial-section-heading"><div><p class="editorial-index">COURSEBOOK COLLECTION</p><h2 id="myBooksTitle">${favs.length?'Saved and suggested books':'Coursebooks'}</h2><p>Choose a cover to view verified audio, books, tests and teacher materials when available.</p></div><button type="button" class="text-link" data-view="books">View collection ${I('arrow-right')}</button></div>
+   ${spotlight.length?`<div class="book-shelf home-book-shelf">${spotlight.map(bookTile).join('')}</div>`:`<div class="book-empty"><p>No coursebooks are currently linked. Explore all verified teaching resources.</p><button type="button" class="btn btn-outline" data-view="library">Open resource library</button></div>`}
+  </section>
+  <section class="teacher-home-levels" aria-labelledby="examLevelsHeading">
+   <div class="editorial-section-heading compact"><div><p class="editorial-index">BROWSE THE COLLECTION</p><h2 id="examLevelsHeading">By examination level</h2></div></div>
+   <div class="level-directory">${levelLinks.map(([level,label],i)=>`<button type="button" class="directory-level" data-level-shortcut="${level}"><span class="directory-number">${String(i+1).padStart(2,'0')}</span><strong>${level}</strong><span class="directory-label">${label}</span>${I('arrow-up-right','icon-sm')}</button>`).join('')}</div>
+  </section>
+  <section class="teacher-home-tools" aria-labelledby="teacherToolsHeading">
+   <div class="editorial-section-heading"><div><p class="editorial-index">QUICK ACCESS</p><h2 id="teacherToolsHeading">Teaching materials</h2></div></div>
+   <div class="editorial-tool-grid">
+    <button class="editorial-tool" data-view="library"><span class="tool-index">01</span><span class="tool-copy"><strong>All resources</strong><small>${CATALOGUE.length} approved linked resources</small></span>${I('arrow-up-right','icon-sm')}</button>
+    <button class="editorial-tool" data-category-shortcut="Audio & listening"><span class="tool-index">02</span><span class="tool-copy"><strong>Audio & listening</strong><small>Tracks, scripts and listening practice</small></span>${I('arrow-up-right','icon-sm')}</button>
+    <button class="editorial-tool" data-view="answers"><span class="tool-index">03</span><span class="tool-copy"><strong>Answer keys</strong><small>Teacher-only materials and marking</small></span>${I('arrow-up-right','icon-sm')}</button>
+    <button class="editorial-tool" data-view="planner"><span class="tool-index">04</span><span class="tool-copy"><strong>Lesson planner</strong><small>Prepare, save and print lessons</small></span>${I('arrow-up-right','icon-sm')}</button>
+   </div>
+  </section>
+  ${upcoming.length?`<section class="editorial-schedule"><div class="editorial-section-heading"><div><p class="editorial-index">PLANNER</p><h2>Upcoming lessons</h2></div><button class="text-link" data-view="planner">View planner ${I('arrow-right')}</button></div><div class="list-panel">${upcoming.map(x=>lessonListRow(x)).join('')}</div></section>`:''}
+  <div class="editorial-footnote"><span>SWIFT ENGLISH SCHOOL</span><p>Teaching materials are linked from the verified school Drive catalogue. Contents and access permissions are determined by the original files. Missing resources are not represented as available.</p></div>
  </div>`;
 }
 
@@ -254,7 +367,7 @@ function answers(){return libraryShell('answers')}
 function savedView(){return `${header('Your shortcuts','Saved resources','Keep the folders and files you use most often one click away.',`<button class="btn btn-outline" data-view="library">${I('plus')} Find materials</button>`)}<div class="saved-helper">${I('bookmark')}<span>Bookmarks are saved in this browser. Export your local data to transfer them to another device.</span></div><div class="toolbar"><div class="toolbar-main"><label class="search-field">${I('search')}<input id="librarySearch" type="search" placeholder="Search your saved materials" value="${esc(ui.query)}" /></label><select id="levelFilter" class="filter-select">${['All','A2','B1','B2','C1','C2','IELTS','PAU','EOI','General'].map(x=>`<option value="${x}" ${ui.level===x?'selected':''}>${x==='All'?'All levels':x}</option>`).join('')}</select><button class="btn btn-outline" data-reset-filters>${I('refresh-cw')} Reset</button></div></div><div class="results-meta"><span id="libraryResultText"></span><span>Saved in your browser</span></div><div class="cards-grid" id="resourceGrid"></div>`}
 function lessonListRow(x){return `<div class="list-item"><div class="list-icon">${I('calendar-days')}</div><div class="list-info"><strong>${esc(x.title)}</strong><small>${esc(x.level||'General')} ${x.group?'· '+esc(x.group):''} · ${esc(x.date||'No date')} · ${esc(x.duration||60)} min</small></div><div class="list-right"><button class="btn btn-small btn-outline" data-open-lesson="${esc(x.id)}">View</button><button class="btn btn-small btn-quiet" data-edit-lesson="${esc(x.id)}">Edit</button></div></div>`}
 function planner(){const draft=ui.draftResource?byId(ui.draftResource):null;return `${header('Teaching toolkit','Lesson planner','Create a lesson outline, attach materials and print a ready-to-use plan.',`<button class="btn btn-outline" id="importButton">${I('upload')} Import backup</button><button class="btn btn-primary" id="exportButton">${I('download')} Export backup</button>`)}${draft?`<div class="notice notice-secure">${I('link')}<div><strong>Resource attached to your draft</strong>${esc(draft.title)} — the Drive link is prefilled in the materials field.</div></div>`:''}<div class="planner-layout"><section class="panel"><div class="panel-title"><div class="panel-title-icon">${I('notebook-pen')}</div><div><strong id="formHeading">${ui.editingId?'Edit lesson plan':'Create a lesson plan'}</strong><small>A clear, flexible structure for any exam level</small></div></div><form id="lessonForm"><div class="form-grid"><div class="form-field full"><label for="lessonTitle">Lesson topic / title *</label><input class="form-input" id="lessonTitle" name="title" required maxlength="180" placeholder="e.g. C1 Advanced – Listening Part 3" /></div><div class="form-field"><label for="lessonLevel">Exam level *</label><select class="form-input" id="lessonLevel" name="level" required><option value="">Select a level</option>${['A2','B1','B2','C1','C2','IELTS','PAU','EOI','General'].map(x=>`<option>${x}</option>`).join('')}</select></div><div class="form-field"><label for="lessonGroup">Class / group <span>(optional)</span></label><input class="form-input" id="lessonGroup" name="group" placeholder="e.g. Saturday C1 group" /></div><div class="form-field"><label for="lessonDate">Date</label><input class="form-input" type="date" id="lessonDate" name="date" /></div><div class="form-field"><label for="lessonDuration">Duration (minutes)</label><input class="form-input" id="lessonDuration" name="duration" type="number" min="5" max="360" value="60" /></div><div class="form-divider"></div><div class="form-field full"><label for="lessonObjectives">Learning objectives</label><textarea class="form-textarea" name="objectives" id="lessonObjectives" placeholder="By the end of the lesson, learners will be able to..."></textarea></div><div class="form-field full"><label for="lessonLead">Lead-in / warmer</label><textarea class="form-textarea" name="lead" id="lessonLead" placeholder="How will you introduce the topic?"></textarea></div><div class="form-field full"><label for="lessonActivities">Main activities / stages</label><textarea class="form-textarea" id="lessonActivities" name="activities" rows="5" placeholder="1. Model the task and identify strategies...&#10;2. Guided practice...&#10;3. Independent exam task..."></textarea></div><div class="form-field full"><label for="lessonMaterials">Materials & links</label><textarea class="form-textarea" id="lessonMaterials" name="materials" placeholder="Paste the Google Drive link and any additional handouts..."></textarea></div><div class="form-field full"><label for="lessonHomework">Homework / follow-up</label><textarea class="form-textarea" id="lessonHomework" name="homework" placeholder="Assign exam questions and feedback tasks..."></textarea></div><div class="form-field full"><label for="lessonNotes">Teacher notes</label><textarea class="form-textarea" id="lessonNotes" name="notes" placeholder="Differentiation, assessment focus, timing notes..."></textarea></div></div><div class="form-actions"><button class="btn btn-outline" type="button" data-clear-lesson>Clear form</button><button class="btn btn-primary" type="submit">${I('check-circle')} <span id="saveLessonLabel">${ui.editingId?'Update lesson':'Save lesson plan'}</span></button></div></form></section><aside class="panel planner-side"><div class="side-panel-block"><div class="side-panel-heading"><strong>Saved lesson plans</strong><small id="savedLessonsCount">${state.lessons.length} plans</small></div><div id="lessonsList">${state.lessons.length?state.lessons.slice().sort((a,b)=>(b.date||'').localeCompare(a.date||'')).map(x=>`<div class="lesson-card"><div class="lesson-card-top"><strong>${esc(x.title)}</strong><button class="icon-minimal" data-delete-lesson="${esc(x.id)}" title="Delete lesson">${I('trash-2')}</button></div><small>${esc(x.level||'General')} · ${esc(x.date||'No date')} · ${esc(x.duration||60)} min</small><div class="lesson-card-bottom"><button class="btn btn-small btn-quiet" data-open-lesson="${esc(x.id)}">View / print</button><button class="btn btn-small btn-outline" data-edit-lesson="${esc(x.id)}">Edit</button></div></div>`).join(''):`<p class="empty-small">You haven't saved a lesson yet. Create one using the form and it will appear here.</p>`}</div></div><div class="side-panel-block"><div class="side-panel-heading"><strong>Preparation checklist</strong><small>${state.tasks.filter(x=>x.done).length}/${state.tasks.length} done</small></div><form id="taskForm" class="task-input-line"><input class="form-input" name="task" required maxlength="180" placeholder="e.g. Print speaking cards" /><button class="btn btn-primary" aria-label="Add task">${I('plus')}</button></form><div style="margin-top:12px" id="taskList">${state.tasks.length?state.tasks.map(x=>`<div class="task-item ${x.done?'done':''}"><input type="checkbox" data-task-toggle="${esc(x.id)}" aria-label="Complete task" ${x.done?'checked':''} /><span>${esc(x.text)}</span><button class="icon-minimal" data-task-delete="${esc(x.id)}">${I('x')}</button></div>`).join(''):`<p class="empty-small">Keep track of handouts, links, audio checks and answer keys.</p>`}</div></div><div class="side-panel-block"><div class="side-panel-heading"><strong>Local data & backups</strong></div><p class="empty-small" style="padding-top:0">Plans, tasks, notes and bookmarks are saved only in this browser. Export a JSON backup regularly.</p><div class="data-actions"><button class="btn btn-small btn-outline" id="exportButtonSide">${I('download')} Export</button><button class="btn btn-small btn-outline" id="importButtonSide">${I('upload')} Import</button></div></div></aside></div>`}
-function render(){document.body.classList.toggle('dark',state.dark);document.getElementById('themeToggle').innerHTML=I(state.dark?'sun':'moon');document.getElementById('navSavedCount').textContent=state.savedIds.length;document.getElementById('navResourceCount').textContent=CATALOGUE.filter(x=>x.format==='folder').length;const labels={home:'Home',library:'Resource library',answers:'Keys & scripts',planner:'Lesson planner',saved:'Saved resources',collections:'Exam collections'};document.getElementById('breadcrumbCurrent').textContent=labels[ui.view];document.querySelectorAll('.nav-link').forEach(x=>x.classList.toggle('active',x.dataset.view===ui.view));let views={home,library:()=>libraryShell('library'),answers,planner,saved:savedView,collections:collectionsView};document.getElementById('app').innerHTML=views[ui.view]();if(['library','answers','saved'].includes(ui.view))updateResults();if(ui.view==='collections')updateCollections();if(ui.view==='planner'&&(ui.editingId||ui.draftResource))populateLesson();hydrateIcons(document)}
+function render(){document.body.classList.toggle('dark',state.dark);document.getElementById('themeToggle').innerHTML=I(state.dark?'sun':'moon');document.getElementById('navSavedCount').textContent=state.savedIds.length;document.getElementById('navResourceCount').textContent=CATALOGUE.filter(x=>x.format==='folder').length;const labels={home:'Home',books:'Coursebooks',course:'Course materials',library:'Resource library',answers:'Keys & scripts',planner:'Lesson planner',saved:'Saved resources',collections:'Exam collections'};document.getElementById('breadcrumbCurrent').textContent=labels[ui.view];document.querySelectorAll('.nav-link').forEach(x=>x.classList.toggle('active',x.dataset.view===(ui.view==='course'?'books':ui.view)));let views={home,books:booksView,course:coursePage,library:()=>libraryShell('library'),answers,planner,saved:savedView,collections:collectionsView};document.getElementById('app').innerHTML=views[ui.view]();if(['library','answers','saved'].includes(ui.view))updateResults();if(ui.view==='collections')updateCollections();if(ui.view==='books')updateBookShelf();if(ui.view==='planner'&&(ui.editingId||ui.draftResource))populateLesson();hydrateIcons(document)}
 function closeModal(){document.getElementById('modalMount').innerHTML='';document.body.style.overflow=''}
 function showModal(content){document.getElementById('modalMount').innerHTML=`<div class="modal-backdrop" id="modalBackdrop"><div class="modal" role="dialog" aria-modal="true">${content}</div></div>`;document.body.style.overflow='hidden';document.getElementById('modalBackdrop').addEventListener('click',e=>{if(e.target.id==='modalBackdrop')closeModal()});hydrateIcons(document.getElementById('modalMount'))}
 
@@ -392,7 +505,10 @@ function importData(file){if(!file)return;const rd=new FileReader();rd.onload=()
 function copyLink(id){const r=byId(id);if(!r)return;const done=()=>toast('Google Drive link copied.');if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(r.url).then(done).catch(()=>fallback())}else fallback();function fallback(){const t=document.createElement('textarea');t.value=r.url;document.body.appendChild(t);t.select();try{document.execCommand('copy');done()}catch(e){toast('Copy this link from the Open Drive button.')}t.remove()}}
 function toggleSave(id){state.savedIds=saved(id)?state.savedIds.filter(x=>x!==id):[...state.savedIds,id];persist();let current=document.activeElement?.dataset?.bookmark;render();if(ui.view==='saved'&&!saved(id))toast('Removed from saved resources.');else toast(saved(id)?'Added to saved resources.':'Removed from saved resources.');}
 function handleClick(e){const el=e.target.closest('button,a');if(!el)return;let d=el.dataset;
+if(d.course){e.preventDefault();setView('course',{courseId:d.course});return}
 if(d.view){e.preventDefault();setView(d.view);return}
+if(d.booksLevel!==undefined){ui.booksLevel=d.booksLevel;render();return}
+if(d.booksReset!==undefined){ui.booksLevel='All';ui.booksQuery='';render();return}
 if(d.collectionsLevel!==undefined){ui.collectionLevel=d.collectionsLevel;render();return}
 if(d.collectionsReset!==undefined){ui.collectionLevel='All';ui.collectionQuery='';ui.collectionAvailability='All';render();return}
 if(d.levelShortcut){e.preventDefault();setView('library',{level:d.levelShortcut});return}
@@ -429,11 +545,12 @@ if(el.id==='printLesson'){window.print();return}
 document.addEventListener('error',e=>{if(e.target.id==='coverPreviewImage'){const status=document.getElementById('coverStatus');if(status)status.textContent='This image could not be displayed. Try downloading it and uploading the picture instead.';return}if(e.target.matches?.('.book-cover-image'))tryNextCover(e.target)},true);
 document.addEventListener('load',e=>{if(e.target.matches?.('.book-cover-image') && (e.target.naturalWidth<40||e.target.naturalHeight<50))tryNextCover(e.target)},true);
 document.addEventListener('click',handleClick);
-document.addEventListener('input',e=>{if(e.target.id==='librarySearch'){ui.query=e.target.value;updateResults()}else if(e.target.id==='collectionsSearch'){ui.collectionQuery=e.target.value;updateCollections()}});
+document.addEventListener('input',e=>{if(e.target.id==='bookSearch'){ui.booksQuery=e.target.value;updateBookShelf()}else if(e.target.id==='librarySearch'){ui.query=e.target.value;updateResults()}else if(e.target.id==='collectionsSearch'){ui.collectionQuery=e.target.value;updateCollections()}});
 document.addEventListener('change',e=>{if(e.target.id==='collectionsAvailability'){ui.collectionAvailability=e.target.value;updateCollections()}else if(e.target.id==='levelFilter'){ui.level=e.target.value;updateResults()}else if(e.target.id==='backupImport'){importData(e.target.files?.[0]);e.target.value=''}else if(e.target.id==='coverResource'){manageCover(e.target.value)}else if(e.target.id==='coverUpload'){uploadSelectedCover(e.target.files?.[0]);e.target.value=''}else if(e.target.id==='coverImport'){importCoverOverrides(e.target.files?.[0]);e.target.value=''}else if(e.target.dataset.taskToggle){const t=state.tasks.find(x=>x.id===e.target.dataset.taskToggle);if(t){t.done=e.target.checked;persist();render()}}});
 document.addEventListener('submit',e=>{if(e.target.id==='lessonForm'){e.preventDefault();saveLesson(e.target)}else if(e.target.id==='taskForm'){e.preventDefault();let text=e.target.elements.task.value.trim();if(text){state.tasks.push({id:'task-'+Date.now(),text,done:false});persist();render();toast('Task added.')}}else if(e.target.id==='customForm'){e.preventDefault();const d=new FormData(e.target),url=String(d.get('url')||'').trim();if(!isSafe(url)||!approvedLocalUrl(url)){toast('This resource is not on the approved Swift Teachers Drive list. Ask the administrator to verify ownership first.');return}const category=String(d.get('category')||'Course folders');const item={id:'custom-'+Date.now(),title:String(d.get('title')||'New resource').trim().slice(0,200),url,category,kind:'Custom link',level:String(d.get('level')||'General'),note:String(d.get('note')||'Saved by a teacher.'),source:'Custom',format:'link',itemCount:null,children:[]};state.custom.unshift(item);persist();closeModal();setView('library');toast('Resource added to your browser library.')}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeModal()});document.getElementById('overlay').addEventListener('click',closeMenu);
-if(location.hash){const view=location.hash.slice(1);if(['home','library','collections','answers','planner','saved'].includes(view))ui.view=view}
+if(location.hash){const hash=location.hash.slice(1);if(hash.startsWith('course/')){try{const id=decodeURIComponent(hash.slice(7));if(CATALOGUE.some(r=>r.id===id&&r.category==='Books & trainers')){ui.view='course';ui.courseId=id}}catch(e){ui.view='books'}}else if(['home','books','library','collections','answers','planner','saved'].includes(hash))ui.view=hash}
+document.querySelector('.nav-primary [data-view="home"]')?.insertAdjacentHTML('afterend','<button type="button" data-view="books" class="nav-link"><span data-icon="book-open"></span><span>Coursebooks</span></button>');
 document.querySelector('.nav-primary')?.insertAdjacentHTML('beforeend','<button type="button" data-view="collections" class="nav-link"><span data-icon="graduation-cap"></span><span>Exam collections</span></button>');
 render(); // Offline cache retired: always load the current encrypted portal assets.
 })();

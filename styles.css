@@ -339,3 +339,182 @@ body.dark .collections-linked-icon{background:#344d4a;color:#9dd2c2}
  .collection-tab{flex:none;white-space:nowrap}
 }
 @media (max-width:440px){.collections-intro{flex-direction:column}.collections-tally{display:flex;align-items:center;gap:10px;padding:0;border:0}.collections-tally strong{font-size:31px}.collections-tally span{margin:0}}
+
+
+/* ================================================================
+   SWIFT ENGLISH / COURSEBOOK-FIRST TEACHER LIBRARY
+   Course-led browsing inspired by established education catalogues.
+   Uses the existing school identity, never copies third-party assets.
+   ================================================================ */
+.teacher-home-heading{border-bottom:1px solid var(--edge);padding:8px 0 24px;margin-bottom:32px}
+.teacher-home-heading .editorial-kicker{margin-bottom:12px}
+.teacher-home-title{display:flex;align-items:end;justify-content:space-between;gap:24px}
+.teacher-home-title h1,.book-library-intro h1,.course-hero-copy h1{margin:0;color:var(--ink);font:500 clamp(38px,4.6vw,62px)/1.12 'Source Serif 4',Georgia,serif;letter-spacing:-1.2px}
+.teacher-home-title p,.book-library-intro>p:not(.editorial-kicker){font-size:14px;color:var(--ink2);line-height:1.7;margin:11px 0 0;max-width:570px}
+.teacher-home-shelf,.teacher-home-levels,.teacher-home-tools{margin-top:37px}
+.teacher-home-shelf .editorial-section-heading{margin-bottom:17px}
+.book-shelf{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:15px}
+.book-tile{background:var(--panel);border:1px solid var(--edge);border-radius:5px;overflow:hidden;min-width:0;display:flex;flex-direction:column;box-shadow:none;transition:border-color .15s}
+.book-tile:hover,.book-tile:focus-within{border-color:#8ba99b}
+.book-tile-media{position:relative;background:#eff1ec;isolation:isolate}
+.book-tile-media>.resource-media{height:229px!important;display:flex;margin:0;border-radius:0;border:0;border-bottom:1px solid #e2e5de;background:#eff1ec!important;padding:16px 12px;position:relative}
+.book-tile-media .book-cover-image{max-width:84%;height:192px;max-height:100%;object-fit:contain;background:white;border-radius:1px;box-shadow:2px 5px 13px #25372c27}
+.book-tile-media .resource-media-fallback{color:#547168;gap:8px}
+.book-tile-media .resource-media-icon{height:92px;width:75px;border-radius:2px;background:#fffefa}
+.book-tile-media .resource-media-tag{font-size:9px;left:8px;top:8px;bottom:auto;z-index:2;pointer-events:none}
+.book-tile-media .resource-cover-action{z-index:7;bottom:8px;right:8px;top:auto;opacity:.96}
+.book-media-open{position:absolute;inset:0;z-index:5;background:transparent;border:0;padding:0;width:100%;cursor:pointer}
+.book-media-open:focus-visible{outline:3px solid #4b8e76;outline-offset:-4px;border-radius:1px}
+.book-tile-copy{padding:14px 13px 12px;flex:1;display:flex;flex-direction:column;gap:8px}
+.book-level{font-size:10px;letter-spacing:.55px;color:#667a70;font-weight:600;line-height:1.45;min-height:1.45em}
+.book-title{color:var(--ink);background:none;border:0;padding:0;text-align:left;font-size:14px;line-height:1.43;font-weight:600;letter-spacing:-.12px}
+.book-title:hover{text-decoration:underline;text-underline-offset:3px}
+.book-tile-bottom{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:auto;padding-top:9px;border-top:1px solid var(--edge)}
+.book-open{border:0;background:none;padding:0;color:#2c6454;font-size:11px;font-weight:600;display:inline-flex;align-items:center;gap:6px;text-align:left}
+.book-open .icon{width:13px;height:13px}
+.book-open:hover{text-decoration:underline;text-underline-offset:2px}
+.book-save{flex:none;background:transparent;border:1px solid transparent;color:#85948b;border-radius:3px;width:30px;height:30px;display:grid;place-items:center}
+.book-save:hover,.book-save.is-saved{background:#e8eee7;color:#346857;border-color:#d9e4d9}
+.book-save .icon{height:16px;width:16px}
+.book-library-page{width:100%}
+.book-library-intro{padding:5px 0 18px;max-width:820px}
+.book-library-intro .editorial-kicker{margin-bottom:10px}
+.book-library-toolbar{display:flex;align-items:center;gap:12px;margin:16px 0 17px}
+.book-search{display:flex;align-items:center;gap:10px;border:1px solid #d2dcd3;background:#fffefa;border-radius:3px;min-width:0;max-width:640px;flex:1;padding:0 13px;color:#738478;height:45px}
+.book-search:focus-within{border-color:#6b9b80;outline:2px solid #6b9b8030}
+.book-search input{border:0;outline:0;background:transparent;width:100%;min-width:0;color:var(--ink);font-size:13px}
+.book-search input::placeholder{color:#82918a}
+.book-level-tabs{display:flex;gap:4px;flex-wrap:wrap;border-bottom:1px solid var(--edge);padding-bottom:13px}
+.book-level-tabs button{border:1px solid #d5ddd5;background:transparent;border-radius:3px;color:var(--ink2);font-size:11px;font-weight:600;padding:8px 13px}
+.book-level-tabs button:hover{background:#e6eee6}
+.book-level-tabs button.selected{background:#315c4f;border-color:#315c4f;color:#fff}
+.book-library-count{font-size:11px;color:var(--muted);letter-spacing:.3px;margin:16px 0}
+.book-catalogue-note{display:flex;align-items:start;gap:8px;color:#68786c;font-size:11px;line-height:1.55;border-top:1px solid var(--edge);padding:18px 0 4px;margin-top:25px}
+.book-catalogue-note .icon{flex:none;margin-top:2px}
+.book-empty{grid-column:1/-1;border:1px dashed #b5c6b8;padding:28px 24px;background:var(--panel);border-radius:4px;color:var(--ink2)}
+.book-empty h2{font:500 25px/1.2 'Source Serif 4',Georgia,serif;margin:0 0 8px;color:var(--ink)}
+.book-empty p{font-size:13px;margin:0 0 15px}
+.course-back{border:0;background:transparent;display:inline-flex;gap:8px;align-items:center;padding:0;margin:3px 0 23px;color:#346659;font-size:12px;font-weight:600}
+.course-back:hover{text-decoration:underline;text-underline-offset:3px}
+.course-hero{display:grid;grid-template-columns:260px minmax(0,1fr);gap:40px;align-items:center;background:#f1f3ed;border-top:2px solid #648572;border-bottom:1px solid var(--edge);padding:24px}
+.course-cover{max-width:260px}
+.course-cover .resource-media{height:322px!important;width:100%;margin:0;background:#e4eae1!important;border-radius:4px;padding:20px;box-shadow:none}
+.course-cover .book-cover-image{height:278px;max-width:92%;max-height:100%;object-fit:contain;box-shadow:3px 8px 20px #17292032}
+.course-cover .resource-cover-action{z-index:7}
+.course-hero-copy .editorial-kicker{margin-bottom:14px}
+.course-hero-copy h1{font-size:clamp(32px,3.9vw,49px);line-height:1.15;max-width:650px}
+.course-hero-copy>p:not(.editorial-kicker){font-size:13px;line-height:1.75;color:#586c61;max-width:660px;margin:14px 0 18px}
+.course-hero-meta{display:flex;flex-wrap:wrap;gap:7px;margin:18px 0}
+.course-hero-meta span{font-size:10px;color:#476b5d;background:#fffdf5;border:1px solid #dbe3da;border-radius:2px;padding:7px 9px}
+.course-hero-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:22px}
+.course-content{display:grid;grid-template-columns:minmax(0,1fr) minmax(205px,260px);gap:42px;margin-top:37px}
+.course-content-heading .editorial-index{margin:0 0 8px}
+.course-content-heading h2{font:500 31px/1.2 'Source Serif 4',Georgia,serif;letter-spacing:-.45px;color:var(--ink);margin:0}
+.course-content-heading>p:not(.editorial-index){color:var(--ink2);font-size:12px;line-height:1.7;margin:10px 0 20px;max-width:690px}
+.course-material-group{margin:25px 0 0}
+.course-material-group h3{display:flex;align-items:center;justify-content:space-between;font-size:13px;font-weight:600;margin:0 0 9px;line-height:1.4;color:var(--ink)}
+.course-material-group h3 span{font-size:11px;font-weight:500;color:var(--muted)}
+.course-resource-list{border-top:1px solid var(--edge)}
+.course-resource-row{display:flex;align-items:center;gap:11px;border-bottom:1px solid var(--edge);background:var(--panel);padding:13px 11px;color:var(--ink);min-width:0}
+.course-resource-row:hover{background:#edf4ed}
+.course-resource-icon{width:30px;height:30px;border-radius:3px;display:grid;place-items:center;flex:none;color:#4d7464;background:#e6eee5}
+.course-resource-name{flex:1;min-width:0;font-size:12px;font-weight:600;line-height:1.5;overflow-wrap:anywhere}
+.course-resource-name small{font-size:10px;font-weight:400;display:block;color:var(--muted);margin-top:2px}
+.course-resource-row>.icon{flex:none;width:15px;height:15px;color:#6c8879}
+.course-content-aside{display:grid;align-content:start;gap:14px}
+.course-aside-panel{border:1px solid var(--edge);padding:18px;background:var(--panel);border-radius:3px}
+.course-aside-panel h3{font:500 22px/1.25 'Source Serif 4',Georgia,serif;color:var(--ink);margin:0 0 9px}
+.course-aside-panel p{font-size:12px;color:var(--ink2);line-height:1.7;margin:0 0 15px}
+.course-aside-panel .btn{max-width:100%;white-space:normal;text-align:left}
+.course-aside-panel.safety{background:#f1f4ee}
+.course-aside-panel.safety h3{display:flex;gap:8px;align-items:center;font:600 12px/1.4 'IBM Plex Sans',sans-serif}
+.course-aside-panel.safety p{font-size:11px;margin-bottom:0}
+.course-no-children{border:1px dashed #b9c8bd;background:#f8f9f5;color:var(--ink2);padding:26px 24px;border-radius:3px}
+.course-no-children>.icon{color:#527764}
+.course-no-children h3{margin:12px 0 7px;font:500 24px/1.2 'Source Serif 4',Georgia,serif;color:var(--ink)}
+.course-no-children p{font-size:12px;line-height:1.7;margin:0;max-width:530px}
+.course-related{margin-top:48px;padding-top:26px;border-top:1px solid var(--edge)}
+.course-related .book-shelf{grid-template-columns:repeat(4,minmax(0,1fr))}
+
+/* Keep the editorial school identity in the original dark mode. */
+body.dark .teacher-home-heading{border-color:var(--edge)}
+body.dark .book-tile,body.dark .course-resource-row,body.dark .course-aside-panel,body.dark .book-empty{background:#24342f}
+body.dark .book-tile-media>.resource-media,body.dark .course-cover .resource-media{background:#34483c!important}
+body.dark .book-title,body.dark .teacher-home-title h1,body.dark .book-library-intro h1,body.dark .course-hero-copy h1,body.dark .course-content-heading h2,body.dark .course-aside-panel h3,body.dark .course-material-group h3{color:#e8f0e8}
+body.dark .book-level,body.dark .course-hero-copy>p:not(.editorial-kicker),body.dark .course-hero-meta span,body.dark .course-content-heading>p:not(.editorial-index){color:#c1d0c1}
+body.dark .book-save.is-saved{background:#385c49;color:#d4e9d7}
+body.dark .book-level-tabs button{color:#d2ddd4;border-color:#51665a}
+body.dark .book-level-tabs button.selected{background:#5f8f75;border-color:#5f8f75;color:#fff}
+body.dark .book-search{background:#24342f;border-color:#566d5d}
+body.dark .book-search input{color:#f3f6f0}
+body.dark .course-hero,body.dark .course-aside-panel.safety{background:#293f34}
+body.dark .course-hero-meta span{background:#294537;border-color:#506a55}
+body.dark .course-resource-row:hover{background:#2e4b3b}
+body.dark .course-resource-icon{background:#385748;color:#d0e4d3}
+body.dark .course-no-children{background:#283c33}
+body.dark .book-open,body.dark .course-back{color:#afd8b5}
+
+@media(max-width:1330px){
+ .book-shelf{grid-template-columns:repeat(4,minmax(0,1fr))}
+ .teacher-home .home-book-shelf .book-tile:nth-child(n+5){display:none}
+}
+@media(max-width:1110px){
+ .book-shelf{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .teacher-home .home-book-shelf .book-tile:nth-child(n+5){display:flex}
+ .teacher-home .home-book-shelf .book-tile:nth-child(n+4){display:none}
+ .course-hero{grid-template-columns:215px minmax(0,1fr);gap:26px}
+ .course-cover .resource-media{height:280px!important}
+ .course-cover .book-cover-image{height:240px}
+}
+@media(max-width:790px){
+ .workspace{display:block!important;grid-template-columns:minmax(0,1fr)!important}
+ .main-shell{width:100%;min-width:0}
+ .sidebar{position:fixed!important;inset:0 auto 0 0!important;width:min(83vw,290px)!important;transform:translateX(-105%)!important;z-index:44;height:100dvh;overflow-y:auto;box-shadow:10px 0 35px #121f1e20}
+ .sidebar.open{transform:translateX(0)!important}
+ .mobile-overlay:not([hidden]){display:block;position:fixed;inset:0;background:#10221b8a;z-index:43}
+ .hamburger{display:grid!important;flex:none}
+ .topbar{position:sticky;z-index:20}
+ .top-status{display:none}
+ .book-shelf{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .teacher-home-title{align-items:start;flex-direction:column;gap:15px}
+ .course-content{grid-template-columns:1fr;gap:23px}
+ .course-content-aside{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .course-related .book-shelf{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .course-hero{grid-template-columns:190px minmax(0,1fr);padding:18px;gap:20px}
+}
+@media(max-width:620px){
+ .book-shelf,.course-related .book-shelf{grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}
+ .teacher-home .home-book-shelf .book-tile:nth-child(n+4){display:flex}
+ .course-hero{display:block;padding:20px 15px}
+ .course-cover{max-width:220px;margin:0 auto 21px}
+ .course-cover .resource-media{height:255px!important}
+ .course-cover .book-cover-image{height:224px}
+ .course-hero-copy h1{font-size:33px}
+ .course-hero-actions .btn{flex:1 1 175px;justify-content:center}
+ .course-content-aside{grid-template-columns:1fr}
+ .book-library-toolbar{flex-wrap:wrap}
+ .book-search{flex:1 1 100%;max-width:none}
+ .book-library-toolbar>.btn{flex:1}
+ .teacher-home-heading{padding-top:0}
+ .teacher-home-title h1,.book-library-intro h1{font-size:42px}
+ .book-tile-media>.resource-media{height:215px!important}
+ .book-tile-media .book-cover-image{height:180px}
+ .book-tile-copy{padding:12px}
+ .book-title{font-size:13px}
+ .book-open{font-size:10px}
+ .book-level{font-size:9px}
+ .course-resource-row{padding:13px 8px}
+ .course-content-heading h2{font-size:28px}
+}
+@media(max-width:390px){
+ .book-shelf,.course-related .book-shelf{grid-template-columns:1fr}
+ .book-tile{display:grid;grid-template-columns:minmax(118px,39%) minmax(0,1fr)}
+ .book-tile-media>.resource-media{height:215px!important;border-bottom:0;border-right:1px solid var(--edge)}
+ .book-tile-media .book-cover-image{height:177px}
+ .book-tile-copy{padding:14px 11px}
+ .book-title{font-size:13px}
+ .book-tile-bottom{flex-wrap:wrap}
+ .book-tile .resource-media-tag{display:none}
+ .teacher-home .home-book-shelf .book-tile:nth-child(n+4){display:grid}
+}
+@media(prefers-reduced-motion:reduce){.book-tile,.sidebar{transition:none!important}}
