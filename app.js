@@ -189,7 +189,7 @@ function booksView(){
   </div>
   <div class="book-library-toolbar">
    <label class="book-search">${I('search','icon-sm')}<input id="bookSearch" type="search" value="${esc(ui.booksQuery)}" placeholder="Find a coursebook, trainer or edition" aria-label="Search coursebooks"></label>
-   <button class="btn btn-outline" data-manage-covers>${I('edit-3','icon-sm')} Manage covers</button>
+   <button class="btn btn-outline" data-cover-batch>${I('search','icon-sm')} Find missing covers</button><button class="btn btn-outline" data-manage-covers>${I('edit-3','icon-sm')} Manage covers</button>
   </div>
   <div class="book-level-tabs" role="group" aria-label="Examination level">
    ${levels.map(level=>`<button type="button" data-books-level="${level}" class="${ui.booksLevel===level?'selected':''}" aria-pressed="${ui.booksLevel===level}">${level==='All'?'All levels':level}</button>`).join('')}
@@ -291,7 +291,7 @@ function home(){
 }
 
 const cats=['All','Books & trainers','Audio & listening','Answer keys & scripts','Exam & skills','Course folders'];
-function libraryShell(which='library'){const isAns=which==='answers';if(isAns){ui.category='Answer keys & scripts'}const title=isAns?'Answer keys & scripts':'Resource library';const sub=isAns?'Answer keys, scripts and teaching notes linked from Google Drive.':'Browse coursebooks, exam papers, audio and classroom materials.';const banner=isAns?`<div class="notice">${I('alert-circle')}<div><strong>Teacher material — handle with care</strong>Labels in this app do not restrict access. Only Google Drive sharing permissions protect answer keys and teacher packs. Verify the original file permissions before sharing any link.</div></div>`:'';return `${header('Teaching materials',title,sub,`<button class="btn btn-outline" data-manage-covers>${I('book-open')} Manage covers</button><button class="btn btn-outline" data-add-link>${I('plus')} Add your own link</button><button class="btn btn-primary" data-view="planner">${I('calendar-days')} Plan a lesson</button>`)}${banner}<div class="toolbar"><div class="toolbar-main"><label class="search-field">${I('search')}<input id="librarySearch" type="search" placeholder="Search books, audio, exam papers, answer keys..." value="${esc(ui.query)}" aria-label="Search resources" /></label><select id="levelFilter" class="filter-select" aria-label="Filter by level">${['All','A2','B1','B2','C1','C2','IELTS','PAU','EOI','General'].map(x=>`<option value="${x}" ${ui.level===x?'selected':''}>${x==='All'?'All levels':x}</option>`).join('')}</select><button class="btn btn-outline" data-toggle-card-view aria-pressed="${state.cardView==='compact'}">${I('library')} ${state.cardView==='compact'?'Cover view':'Compact view'}</button><button class="btn btn-outline" data-reset-filters>${I('refresh-cw')} Reset</button></div>${isAns?'':`<div class="filters-row" id="categoryTabs">${cats.map(x=>`<button class="filter-tab ${ui.category===x?'active':''}" data-category="${esc(x)}">${esc(x)}</button>`).join('')}</div>`}</div><div class="results-meta"><span id="libraryResultText"></span><span>${isAns?'Keys, scripts and teacher packs':'Linked Google Drive resources'}</span></div><div class="cards-grid" id="resourceGrid"></div><div class="teacher-note page-tail">${I('alert-circle')}<span>Only verified school-owned links appear here. A folder may contain separately owned files; check individual file ownership before sharing.</span></div>`}
+function libraryShell(which='library'){const isAns=which==='answers';if(isAns){ui.category='Answer keys & scripts'}const title=isAns?'Answer keys & scripts':'Resource library';const sub=isAns?'Answer keys, scripts and teaching notes linked from Google Drive.':'Browse coursebooks, exam papers, audio and classroom materials.';const banner=isAns?`<div class="notice">${I('alert-circle')}<div><strong>Teacher material — handle with care</strong>Labels in this app do not restrict access. Only Google Drive sharing permissions protect answer keys and teacher packs. Verify the original file permissions before sharing any link.</div></div>`:'';return `${header('Teaching materials',title,sub,`<button class="btn btn-outline" data-cover-batch>${I('search')} Find missing covers</button><button class="btn btn-outline" data-manage-covers>${I('book-open')} Manage covers</button><button class="btn btn-outline" data-add-link>${I('plus')} Add your own link</button><button class="btn btn-primary" data-view="planner">${I('calendar-days')} Plan a lesson</button>`)}${banner}<div class="toolbar"><div class="toolbar-main"><label class="search-field">${I('search')}<input id="librarySearch" type="search" placeholder="Search books, audio, exam papers, answer keys..." value="${esc(ui.query)}" aria-label="Search resources" /></label><select id="levelFilter" class="filter-select" aria-label="Filter by level">${['All','A2','B1','B2','C1','C2','IELTS','PAU','EOI','General'].map(x=>`<option value="${x}" ${ui.level===x?'selected':''}>${x==='All'?'All levels':x}</option>`).join('')}</select><button class="btn btn-outline" data-toggle-card-view aria-pressed="${state.cardView==='compact'}">${I('library')} ${state.cardView==='compact'?'Cover view':'Compact view'}</button><button class="btn btn-outline" data-reset-filters>${I('refresh-cw')} Reset</button></div>${isAns?'':`<div class="filters-row" id="categoryTabs">${cats.map(x=>`<button class="filter-tab ${ui.category===x?'active':''}" data-category="${esc(x)}">${esc(x)}</button>`).join('')}</div>`}</div><div class="results-meta"><span id="libraryResultText"></span><span>${isAns?'Keys, scripts and teacher packs':'Linked Google Drive resources'}</span></div><div class="cards-grid" id="resourceGrid"></div><div class="teacher-note page-tail">${I('alert-circle')}<span>Only verified school-owned links appear here. A folder may contain separately owned files; check individual file ownership before sharing.</span></div>`}
 function filtered(){return all().filter(r=>{if(ui.view==='answers'&&r.category!=='Answer keys & scripts')return false;if(ui.view!=='answers'&&ui.view!=='saved'&&ui.category!=='All'&&r.category!==ui.category)return false;if(ui.view==='saved'&&!saved(r.id))return false;if(ui.level!=='All'&&r.level!==ui.level)return false;const q=ui.query.toLocaleLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');const hay=[r.title,r.note,r.kind,r.category,r.level,...(r.children||[]).map(x=>x.title)].join(' ').toLocaleLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');return !q||hay.includes(q)}).sort((a,b)=>{let score=x=>(x.featured?100:0)+(x.category==='Books & trainers'?12:0)+(x.format==='file'?2:0);return score(b)-score(a)||a.title.localeCompare(b.title)})}
 function updateResults(){let g=document.getElementById('resourceGrid');if(!g)return;let items=filtered();let w=document.getElementById('libraryResultText');if(w)w.innerHTML=`Showing <b>${items.length}</b> of <b>${all().length}</b> resources`;g.classList.toggle('compact-layout',state.cardView==='compact');g.innerHTML=items.length?items.map(x=>card(x)).join(''):`<div class="empty-state">${I('search')}<h3>No matching resources</h3><p>Try a different level or resource type, or return to the full library.</p><button class="btn btn-outline" data-reset-filters>Clear filters</button></div>`}
 
@@ -368,15 +368,223 @@ function savedView(){return `${header('Your shortcuts','Saved resources','Keep t
 function lessonListRow(x){return `<div class="list-item"><div class="list-icon">${I('calendar-days')}</div><div class="list-info"><strong>${esc(x.title)}</strong><small>${esc(x.level||'General')} ${x.group?'· '+esc(x.group):''} · ${esc(x.date||'No date')} · ${esc(x.duration||60)} min</small></div><div class="list-right"><button class="btn btn-small btn-outline" data-open-lesson="${esc(x.id)}">View</button><button class="btn btn-small btn-quiet" data-edit-lesson="${esc(x.id)}">Edit</button></div></div>`}
 function planner(){const draft=ui.draftResource?byId(ui.draftResource):null;return `${header('Teaching toolkit','Lesson planner','Create a lesson outline, attach materials and print a ready-to-use plan.',`<button class="btn btn-outline" id="importButton">${I('upload')} Import backup</button><button class="btn btn-primary" id="exportButton">${I('download')} Export backup</button>`)}${draft?`<div class="notice notice-secure">${I('link')}<div><strong>Resource attached to your draft</strong>${esc(draft.title)} — the Drive link is prefilled in the materials field.</div></div>`:''}<div class="planner-layout"><section class="panel"><div class="panel-title"><div class="panel-title-icon">${I('notebook-pen')}</div><div><strong id="formHeading">${ui.editingId?'Edit lesson plan':'Create a lesson plan'}</strong><small>A clear, flexible structure for any exam level</small></div></div><form id="lessonForm"><div class="form-grid"><div class="form-field full"><label for="lessonTitle">Lesson topic / title *</label><input class="form-input" id="lessonTitle" name="title" required maxlength="180" placeholder="e.g. C1 Advanced – Listening Part 3" /></div><div class="form-field"><label for="lessonLevel">Exam level *</label><select class="form-input" id="lessonLevel" name="level" required><option value="">Select a level</option>${['A2','B1','B2','C1','C2','IELTS','PAU','EOI','General'].map(x=>`<option>${x}</option>`).join('')}</select></div><div class="form-field"><label for="lessonGroup">Class / group <span>(optional)</span></label><input class="form-input" id="lessonGroup" name="group" placeholder="e.g. Saturday C1 group" /></div><div class="form-field"><label for="lessonDate">Date</label><input class="form-input" type="date" id="lessonDate" name="date" /></div><div class="form-field"><label for="lessonDuration">Duration (minutes)</label><input class="form-input" id="lessonDuration" name="duration" type="number" min="5" max="360" value="60" /></div><div class="form-divider"></div><div class="form-field full"><label for="lessonObjectives">Learning objectives</label><textarea class="form-textarea" name="objectives" id="lessonObjectives" placeholder="By the end of the lesson, learners will be able to..."></textarea></div><div class="form-field full"><label for="lessonLead">Lead-in / warmer</label><textarea class="form-textarea" name="lead" id="lessonLead" placeholder="How will you introduce the topic?"></textarea></div><div class="form-field full"><label for="lessonActivities">Main activities / stages</label><textarea class="form-textarea" id="lessonActivities" name="activities" rows="5" placeholder="1. Model the task and identify strategies...&#10;2. Guided practice...&#10;3. Independent exam task..."></textarea></div><div class="form-field full"><label for="lessonMaterials">Materials & links</label><textarea class="form-textarea" id="lessonMaterials" name="materials" placeholder="Paste the Google Drive link and any additional handouts..."></textarea></div><div class="form-field full"><label for="lessonHomework">Homework / follow-up</label><textarea class="form-textarea" id="lessonHomework" name="homework" placeholder="Assign exam questions and feedback tasks..."></textarea></div><div class="form-field full"><label for="lessonNotes">Teacher notes</label><textarea class="form-textarea" id="lessonNotes" name="notes" placeholder="Differentiation, assessment focus, timing notes..."></textarea></div></div><div class="form-actions"><button class="btn btn-outline" type="button" data-clear-lesson>Clear form</button><button class="btn btn-primary" type="submit">${I('check-circle')} <span id="saveLessonLabel">${ui.editingId?'Update lesson':'Save lesson plan'}</span></button></div></form></section><aside class="panel planner-side"><div class="side-panel-block"><div class="side-panel-heading"><strong>Saved lesson plans</strong><small id="savedLessonsCount">${state.lessons.length} plans</small></div><div id="lessonsList">${state.lessons.length?state.lessons.slice().sort((a,b)=>(b.date||'').localeCompare(a.date||'')).map(x=>`<div class="lesson-card"><div class="lesson-card-top"><strong>${esc(x.title)}</strong><button class="icon-minimal" data-delete-lesson="${esc(x.id)}" title="Delete lesson">${I('trash-2')}</button></div><small>${esc(x.level||'General')} · ${esc(x.date||'No date')} · ${esc(x.duration||60)} min</small><div class="lesson-card-bottom"><button class="btn btn-small btn-quiet" data-open-lesson="${esc(x.id)}">View / print</button><button class="btn btn-small btn-outline" data-edit-lesson="${esc(x.id)}">Edit</button></div></div>`).join(''):`<p class="empty-small">You haven't saved a lesson yet. Create one using the form and it will appear here.</p>`}</div></div><div class="side-panel-block"><div class="side-panel-heading"><strong>Preparation checklist</strong><small>${state.tasks.filter(x=>x.done).length}/${state.tasks.length} done</small></div><form id="taskForm" class="task-input-line"><input class="form-input" name="task" required maxlength="180" placeholder="e.g. Print speaking cards" /><button class="btn btn-primary" aria-label="Add task">${I('plus')}</button></form><div style="margin-top:12px" id="taskList">${state.tasks.length?state.tasks.map(x=>`<div class="task-item ${x.done?'done':''}"><input type="checkbox" data-task-toggle="${esc(x.id)}" aria-label="Complete task" ${x.done?'checked':''} /><span>${esc(x.text)}</span><button class="icon-minimal" data-task-delete="${esc(x.id)}">${I('x')}</button></div>`).join(''):`<p class="empty-small">Keep track of handouts, links, audio checks and answer keys.</p>`}</div></div><div class="side-panel-block"><div class="side-panel-heading"><strong>Local data & backups</strong></div><p class="empty-small" style="padding-top:0">Plans, tasks, notes and bookmarks are saved only in this browser. Export a JSON backup regularly.</p><div class="data-actions"><button class="btn btn-small btn-outline" id="exportButtonSide">${I('download')} Export</button><button class="btn btn-small btn-outline" id="importButtonSide">${I('upload')} Import</button></div></div></aside></div>`}
 function render(){document.body.classList.toggle('dark',state.dark);document.getElementById('themeToggle').innerHTML=I(state.dark?'sun':'moon');document.getElementById('navSavedCount').textContent=state.savedIds.length;document.getElementById('navResourceCount').textContent=CATALOGUE.filter(x=>x.format==='folder').length;const labels={home:'Home',books:'Coursebooks',course:'Course materials',library:'Resource library',answers:'Keys & scripts',planner:'Lesson planner',saved:'Saved resources',collections:'Exam collections'};document.getElementById('breadcrumbCurrent').textContent=labels[ui.view];document.querySelectorAll('.nav-link').forEach(x=>x.classList.toggle('active',x.dataset.view===(ui.view==='course'?'books':ui.view)));let views={home,books:booksView,course:coursePage,library:()=>libraryShell('library'),answers,planner,saved:savedView,collections:collectionsView};document.getElementById('app').innerHTML=views[ui.view]();if(['library','answers','saved'].includes(ui.view))updateResults();if(ui.view==='collections')updateCollections();if(ui.view==='books')updateBookShelf();if(ui.view==='planner'&&(ui.editingId||ui.draftResource))populateLesson();hydrateIcons(document)}
-function closeModal(){document.getElementById('modalMount').innerHTML='';document.body.style.overflow=''}
+function closeModal(){coverLookupSerial++;coverBatch=null;pendingCover=null;document.getElementById('modalMount').innerHTML='';document.body.style.overflow=''}
 function showModal(content){document.getElementById('modalMount').innerHTML=`<div class="modal-backdrop" id="modalBackdrop"><div class="modal" role="dialog" aria-modal="true">${content}</div></div>`;document.body.style.overflow='hidden';document.getElementById('modalBackdrop').addEventListener('click',e=>{if(e.target.id==='modalBackdrop')closeModal()});hydrateIcons(document.getElementById('modalMount'))}
 
+
 let pendingCover=null;
+let coverBatch=null;
+let coverLookupSerial=0;
+const coverResultCache=new Map();
+const COVER_LOOKUP_LIMIT=6;
+const COVER_BATCH_SIZE=6;
+const COVER_STOPWORDS=new Set(['the','a','an','and','of','for','with','schools','school','student','students','book','workbook','teacher','teachers','sb','wb','edition','ed','exam','revised','cambridge','english','updated','course','textbook','test','tests','new']);
+function isbnDigits(value){
+ const raw=String(value||'').replace(/[\s-]/g,'').toUpperCase();
+ return /^(?:\d{13}|\d{9}[\dX])$/.test(raw)?raw:'';
+}
+function isbnValid(value){
+ const x=isbnDigits(value);if(!x)return false;
+ if(x.length===10)return [...x].reduce((sum,ch,i)=>sum+(10-i)*(ch==='X'?10:+ch),0)%11===0;
+ return [...x].reduce((sum,ch,i)=>sum+Number(ch)*(i%2?3:1),0)%10===0;
+}
+function coverNormalise(value){
+ return String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
+ .replace(/\bpet\b/g,'preliminary').replace(/\bfce\b/g,'first').replace(/\bcae\b/g,'advanced').replace(/\bcpe\b/g,'proficiency')
+ .replace(/\bb1\b/g,'preliminary').replace(/\bb2\b/g,'first').replace(/\bc1\b/g,'advanced').replace(/\bc2\b/g,'proficiency')
+ .replace(/\b(?:first for schools|preliminary for schools|for schools)\b/g,'schools')
+ .replace(/\b(?:2nd|second|2ed)\b/g,'edition2').replace(/\b(?:3rd|third|3ed)\b/g,'edition3')
+ .replace(/\b(?:4th|fourth|4ed)\b/g,'edition4').replace(/\b(?:1st|first edition)\b/g,'edition1')
+ .replace(/[^a-z0-9]+/g,' ').trim();
+}
+function editionSignature(title){
+ const s=coverNormalise(title);
+ return (s.match(/\bedition[1-9]\b/)||[])[0]||'';
+}
+function coverTokens(title){
+ return [...new Set(coverNormalise(title).split(/\s+/).filter(x=>x.length>2&&!COVER_STOPWORDS.has(x)&&!/^edition[1-9]$/.test(x)))];
+}
+function coverSearchText(title){
+ return String(title||'').replace(/\bPET\b/ig,'Preliminary').replace(/\bFCE\b/ig,'First')
+  .replace(/\bCAE\b/ig,'Advanced').replace(/\bCPE\b/ig,'Proficiency')
+  .replace(/\b(?:A1|A2|B1|B2|C1|C2)\b/gi,'').replace(/\b(?:revised exam|updated exam)\b/gi,'').replace(/[()]/g,' ').replace(/\s+/g,' ').trim().slice(0,110);
+}
+function coverScore(resource,candidate,wantedIsbn=''){
+ const expected=coverTokens(resource.title);
+ const received=coverTokens(candidate.title);
+ const overlap=expected.filter(x=>received.includes(x)).length;
+ const isbnExact=!!wantedIsbn&&candidate.isbns.some(x=>isbnDigits(x)===wantedIsbn);
+ const edition=editionSignature(resource.title);
+ const otherEdition=editionSignature(candidate.title);
+ let score=isbnExact?100:Math.round(15+46*overlap/Math.max(1,expected.length)+12*overlap/Math.max(1,received.length));
+ if(overlap===0&&!isbnExact)score=0;
+ if(edition&&otherEdition&&edition!==otherEdition)score-=55;
+ if(edition&&!otherEdition&&!isbnExact)score-=12;
+ const wantsSchool=/\b(?:for schools|schools)\b/i.test(resource.title);
+ const isSchool=/\b(?:for schools|schools)\b/i.test(candidate.title);
+ if(wantsSchool!==isSchool&&!isbnExact)score-=13;
+ if(/cambridge/i.test(candidate.publisher||'')&&!isbnExact)score+=3;
+ if(candidate.source==='Open Library'&&!isbnExact)score-=6; // Work-level cover may be from a different edition
+ return Math.max(0,Math.min(100,score));
+}
+function normaliseCoverImage(url){
+ if(typeof url!=='string')return '';
+ const cleaned=url.trim().replace(/^http:(?=\/\/)/i,'https:');
+ return safeCoverUrl(cleaned)?cleaned:'';
+}
+async function coverFetchJson(url){
+ const ac=new AbortController();
+ const timer=setTimeout(()=>ac.abort(),8500);
+ try{
+  const response=await fetch(url,{signal:ac.signal,headers:{Accept:'application/json'}});
+  if(!response.ok)throw Error('HTTP '+response.status);
+  return await response.json();
+ }finally{clearTimeout(timer)}
+}
+function googleCoverResults(data){
+ return (Array.isArray(data?.items)?data.items:[]).flatMap(item=>{
+  const vol=item.volumeInfo||{},links=vol.imageLinks||{};
+  const cover=normaliseCoverImage(links.thumbnail||links.smallThumbnail||links.small||'');
+  if(!cover)return [];
+  const isbns=(vol.industryIdentifiers||[]).map(x=>isbnDigits(x.identifier)).filter(Boolean);
+  return [{source:'Google Books',title:[vol.title,vol.subtitle].filter(Boolean).join(' — '),publisher:vol.publisher||'',year:vol.publishedDate||'',isbns,cover,metaUrl:normaliseCoverImage(vol.infoLink||'')}];
+ });
+}
+function openLibraryCoverResults(data){
+ return (Array.isArray(data?.docs)?data.docs:[]).flatMap(row=>{
+  if(!Number.isInteger(row.cover_i)||row.cover_i<=0)return [];
+  const cover='https://covers.openlibrary.org/b/id/'+row.cover_i+'-M.jpg?default=false';
+  const isbns=(row.isbn||[]).slice(0,35).map(isbnDigits).filter(Boolean);
+  return [{source:'Open Library',title:[row.title,row.subtitle].filter(Boolean).join(' — '),
+    publisher:Array.isArray(row.publisher)?row.publisher.slice(0,2).join(', '):'',year:row.first_publish_year||'',isbns,cover,
+    metaUrl:row.key&&/^\/works\/OL[A-Za-z0-9]+W$/.test(row.key)?'https://openlibrary.org'+row.key:''}];
+ });
+}
+async function findCoverCandidates(resource,opts={}){
+ const title=String(opts.title||resource.title||'').trim().slice(0,160);
+ const isbn=isbnDigits(opts.isbn||resource.isbn||'');
+ const query=isbn&&isbnValid(isbn)?isbn:coverSearchText(title);
+ if(!query)return {items:[],errors:['A book title or valid ISBN is required.']};
+ const key=resource.id+'|'+query+'|'+isbn;
+ if(coverResultCache.has(key))return coverResultCache.get(key);
+ const googleUrl='https://www.googleapis.com/books/v1/volumes?q='+encodeURIComponent(query)+'&maxResults=12&printType=books';
+ const libraryUrl='https://openlibrary.org/search.json?'+(isbn&&isbnValid(isbn)?'q='+encodeURIComponent('isbn:'+isbn):'title='+encodeURIComponent(query))
+  +'&fields=key,title,subtitle,cover_i,isbn,publisher,first_publish_year&limit=12';
+ const responses=await Promise.allSettled([coverFetchJson(googleUrl),coverFetchJson(libraryUrl)]);
+ const errors=[],items=[];
+ if(responses[0].status==='fulfilled')items.push(...googleCoverResults(responses[0].value));
+ else errors.push('Google Books: '+(responses[0].reason?.name==='AbortError'?'request timed out':'not available'));
+ if(responses[1].status==='fulfilled')items.push(...openLibraryCoverResults(responses[1].value));
+ else errors.push('Open Library: '+(responses[1].reason?.name==='AbortError'?'request timed out':'not available'));
+ const ranked=items.filter(item=>!isbn||!isbnValid(isbn)||!item.isbns.length||item.isbns.some(x=>isbnDigits(x)===isbn))
+ .map(item=>({...item,score:coverScore({...resource,title},item,isbn)}))
+ .filter(item=>item.score>=27).sort((a,b)=>b.score-a.score);
+ const unique=[...new Map(ranked.map(item=>[item.cover,item])).values()].slice(0,COVER_LOOKUP_LIMIT);
+ const result={items:unique,errors};
+ if(responses.some(x=>x.status==='fulfilled'))coverResultCache.set(key,result);
+ return result;
+}
+function coverMatchLabel(score){return score>=85?'Strong match':score>=62?'Possible match':'Review edition'}
+function coverCandidateMarkup(candidate,index,mode='single',resourceId=''){
+ return `<article class="auto-cover-candidate">
+  <div class="auto-cover-thumb"><img alt="Candidate cover for ${esc(candidate.title)}" loading="lazy" src="${safeCoverSrc(candidate.cover)}"></div>
+  <div class="auto-cover-metadata"><strong>${esc(candidate.title)}</strong>
+   <span>${esc(candidate.source)}${candidate.publisher?' · '+esc(candidate.publisher):''}${candidate.year?' · '+esc(candidate.year):''}</span>
+   <span class="auto-cover-match">${coverMatchLabel(candidate.score)} · ranking ${candidate.score}/100</span>
+   ${candidate.isbns.length?`<small>ISBN: ${esc(candidate.isbns.slice(0,2).join(', '))}</small>`:''}
+   ${candidate.metaUrl?`<a class="auto-cover-source" href="${safeHref(candidate.metaUrl)}" target="_blank" rel="noopener noreferrer">Check source record ${I('arrow-up-right','icon-sm')}</a>`:''}
+   ${mode==='batch'?`<button type="button" class="btn btn-outline btn-small" data-cover-approve="${esc(resourceId)}" data-cover-index="${index}">Approve this cover</button>`:`<button type="button" class="btn btn-outline btn-small" data-cover-select="${index}">Use this candidate</button>`}
+  </div>
+ </article>`;
+}
+function updateCoverCandidates(content){const target=document.getElementById('coverCandidates');if(target)target.innerHTML=content}
+async function searchCurrentCover(){
+ if(!pendingCover)return;
+ const r=byId(pendingCover.id);if(!r||r.category!=='Books & trainers'){toast('Automatic lookup is for coursebooks.');return}
+ const title=document.getElementById('coverSearchTitle')?.value?.trim()||r.title;
+ const entered=document.getElementById('coverSearchIsbn')?.value?.trim()||'';
+ if(entered&&!isbnValid(entered)){toast('Check the 10- or 13-digit ISBN.');return}
+ const serial=++coverLookupSerial,id=r.id;
+ updateCoverCandidates('<p class="cover-lookup-status">Searching Google Books and Open Library…</p>');
+ try{
+  const result=await findCoverCandidates(r,{title,isbn:entered});
+  if(serial!==coverLookupSerial||pendingCover?.id!==id)return;
+  pendingCover.candidates=result.items;
+  updateCoverCandidates(result.items.length?`<p class="cover-lookup-status">${result.items.length} possible covers. Check the edition before selecting.</p><div class="auto-cover-grid">${result.items.map((item,i)=>coverCandidateMarkup(item,i)).join('')}</div>${result.errors.length?`<p class="cover-lookup-warning">${esc(result.errors.join(' · '))}</p>`:''}`:
+   `<p class="cover-lookup-status">No reliable cover candidates found. Try a shorter title, ISBN, or upload manually.</p>${result.errors.length?`<p class="cover-lookup-warning">${esc(result.errors.join(' · '))}</p>`:''}`);
+ }catch(e){if(serial===coverLookupSerial&&pendingCover?.id===id)updateCoverCandidates('<p class="cover-lookup-warning">The lookup failed. You can still paste or upload a cover.</p>')}
+}
+function selectCoverCandidate(index){
+ const candidate=pendingCover?.candidates?.[Number(index)];
+ if(!candidate||!safeCoverUrl(candidate.cover))return;
+ pendingCover.url=candidate.cover;
+ const input=document.getElementById('coverUrl');if(input)input.value=candidate.cover;
+ showCoverPreview(candidate.cover);
+ const status=document.getElementById('coverStatus');if(status)status.textContent='Candidate selected. Check the edition, then click Save thumbnail.';
+}
+function missingCoverBooks(){
+ return CATALOGUE.filter(r=>r.category==='Books & trainers'&&!safeCoverUrl(state.coverOverrides?.[r.id])
+  &&!r.coverManual&&coverSources(r).length===0);
+}
+function openCoverBatch(){
+ coverLookupSerial++;
+ pendingCover=null;
+ const queue=missingCoverBooks();
+ coverBatch={queue,offset:0,results:new Map(),running:false,serial:coverLookupSerial};
+ showModal(`<div class="modal-head"><div><p class="eyebrow">AUTOMATIC COVER FINDER</p><h2>Missing coursebook covers</h2></div><button class="modal-close" data-close-modal aria-label="Close">${I('x')}</button></div>
+ <div class="modal-body"><p class="modal-desc">Search Google Books and Open Library for the next six uncovered books. Review the title and edition before approving each match. Existing manual and known automatic covers are preserved.</p>
+ <div class="cover-batch-summary">${queue.length} coursebooks without a known cover · Up to ${COVER_BATCH_SIZE} searches per batch</div>
+ <div id="coverBatchStatus" class="cover-lookup-status" aria-live="polite">${queue.length?'Ready to search.':'No uncovered coursebooks found.'}</div>
+ <div id="coverBatchResults" class="cover-batch-results"></div>
+ </div><div class="modal-footer"><button class="btn btn-outline" data-cover-batch-next ${queue.length?'':'disabled'}>Search next ${Math.min(COVER_BATCH_SIZE,queue.length)} missing books</button><button class="btn btn-primary" data-export-covers>Export approved covers</button></div>`);
+}
+function renderCoverBatchRows(){
+ if(!coverBatch)return;
+ const grid=document.getElementById('coverBatchResults');if(!grid)return;
+ const done=[...coverBatch.results.entries()];
+ grid.innerHTML=done.length?done.map(([id,result])=>{
+  const r=byId(id),approved=!!state.coverOverrides?.[id];if(!r)return '';
+  return `<section class="cover-batch-row"><div class="cover-batch-row-heading"><strong>${esc(r.title)}</strong><span>${esc(r.level)} · ${approved?'Approved':'Review'}</span></div>
+   ${approved?`<p class="cover-lookup-status">Cover saved locally. Export to share with the teaching team.</p>`:result.items.length?`<div class="auto-cover-grid">${result.items.slice(0,2).map((c,i)=>coverCandidateMarkup(c,i,'batch',id)).join('')}</div>`:`<p class="cover-lookup-warning">No matching cover found. Use Cover Manager to search manually.</p>`}
+   ${result.errors?.length?`<p class="cover-lookup-warning">${esc(result.errors.join(' · '))}</p>`:''}
+  </section>`;
+ }).join(''):'';
+}
+async function searchNextCoverBatch(){
+ const batch=coverBatch;if(!batch||batch.running||batch.offset>=batch.queue.length)return;
+ batch.running=true;
+ const button=document.querySelector('[data-cover-batch-next]');if(button)button.disabled=true;
+ const work=batch.queue.slice(batch.offset,batch.offset+COVER_BATCH_SIZE);
+ const status=document.getElementById('coverBatchStatus');
+ for(let offset=0;offset<work.length;offset+=2){
+  if(coverBatch!==batch)break;
+  if(status)status.textContent='Searching '+Math.min(batch.offset+offset+2,batch.queue.length)+' of '+batch.queue.length+' missing coursebooks…';
+  const group=work.slice(offset,offset+2);
+  const results=await Promise.all(group.map(r=>findCoverCandidates(r).catch(()=>({items:[],errors:['Lookup unavailable']}))));
+  if(coverBatch!==batch)break;
+  results.forEach((result,i)=>batch.results.set(group[i].id,result));
+  renderCoverBatchRows();
+ }
+ if(coverBatch!==batch)return;
+ batch.offset+=work.length;batch.running=false;
+ if(status)status.textContent=batch.offset+' of '+batch.queue.length+' searched. Check each edition and approve the correct covers.';
+ if(button){button.disabled=batch.offset>=batch.queue.length;button.textContent=batch.offset>=batch.queue.length?'All missing books searched':'Search next '+Math.min(COVER_BATCH_SIZE,batch.queue.length-batch.offset)+' missing books'}
+}
+function approveBatchCover(id,index){
+ const batch=coverBatch,result=batch?.results.get(id),item=result?.items?.[Number(index)],book=byId(id);
+ if(!item||!book||book.category!=='Books & trainers'||!safeCoverUrl(item.cover))return;
+ if(state.coverOverrides[id]||book.coverManual){toast('This book already has a manual cover. It was not replaced.');return}
+ const previous=state.coverOverrides[id];
+ state.coverOverrides[id]=item.cover;
+ if(!persist()){if(previous===undefined)delete state.coverOverrides[id];else state.coverOverrides[id]=previous;return}
+ renderCoverBatchRows();toast('Approved locally. Export cover assignments to share across devices.');
+}
 function manageCover(id){
+ coverLookupSerial++;coverBatch=null;
  const resources=all().filter(r=>r.id&&r.title);
  const r=byId(id)||resources.find(x=>x.category==='Books & trainers')||resources[0];
  if(!r)return;
- pendingCover={id:r.id,url:state.coverOverrides?.[r.id]||''};
+ pendingCover={id:r.id,url:state.coverOverrides?.[r.id]||'',candidates:[]};
  const choices=resources.slice().sort((a,b)=>a.level.localeCompare(b.level)||a.title.localeCompare(b.title));
  const options=choices.map(x=>`<option value="${esc(x.id)}" ${x.id===r.id?'selected':''}>${esc(x.level)} · ${esc(x.title)}</option>`).join('');
  const query=encodeURIComponent(r.title+' Cambridge book front cover');
@@ -386,7 +594,19 @@ function manageCover(id){
  showModal(`<div class="modal-head"><div><p class="eyebrow">COVER MANAGER</p><h2>Find and assign a thumbnail</h2></div><button class="modal-close" data-close-modal aria-label="Close">${I('x')}</button></div>
  <div class="modal-body cover-manager">
   <div class="form-field"><label for="coverResource">Select a folder or resource</label><select id="coverResource" class="form-input">${options}</select></div>
-  <p class="modal-desc" style="margin-top:14px">Search for the correct edition, then paste the image address, or upload a cover image from your device.</p>
+  <p class="modal-desc" style="margin-top:14px">Search for the correct edition automatically, or paste/upload an image manually.</p>
+  <section class="auto-cover-search" aria-labelledby="coverLookupTitle">
+   <div class="auto-cover-search-head"><h3 id="coverLookupTitle">Automatic cover lookup</h3><span>Google Books + Open Library</span></div>
+   <div class="auto-cover-search-fields">
+    <label>Book title<input id="coverSearchTitle" class="form-input" type="text" maxlength="160" value="${esc(r.title)}" placeholder="Book title and edition"></label>
+    <label>ISBN (optional)<input id="coverSearchIsbn" class="form-input" type="text" inputmode="text" maxlength="20" autocomplete="off" placeholder="ISBN-10 or ISBN-13"></label>
+   </div>
+   <div class="auto-cover-search-actions">
+    <button type="button" class="btn btn-primary btn-small" data-cover-find>${I('search')} Find cover candidates</button>
+    <button type="button" class="btn btn-outline btn-small" data-cover-batch>Find missing covers in batch</button>
+   </div>
+   <div class="cover-lookup-results" id="coverCandidates" aria-live="polite"><p class="cover-lookup-status">Suggestions are not saved until you approve a cover. Check the book and edition carefully.</p></div>
+  </section>
   <a class="btn btn-outline" href="https://www.google.com/search?tbm=isch&amp;q=${query}" target="_blank" rel="noopener noreferrer">${I('search')} Find cover images online ${I('arrow-up-right')}</a>
   <div class="cover-manager-layout">
    <div>
@@ -514,6 +734,11 @@ if(d.collectionsReset!==undefined){ui.collectionLevel='All';ui.collectionQuery='
 if(d.levelShortcut){e.preventDefault();setView('library',{level:d.levelShortcut});return}
 if(d.categoryShortcut){e.preventDefault();setView('library',{category:d.categoryShortcut});return}
 if(d.toggleCardView!==undefined){state.cardView=state.cardView==='compact'?'covers':'compact';persist();render();return}
+if(d.coverFind!==undefined){searchCurrentCover();return}
+if(d.coverBatch!==undefined){openCoverBatch();return}
+if(d.coverBatchNext!==undefined){searchNextCoverBatch();return}
+if(d.coverSelect!==undefined){selectCoverCandidate(d.coverSelect);return}
+if(d.coverApprove){approveBatchCover(d.coverApprove,d.coverIndex);return}
 if(d.cover){manageCover(d.cover);return}
 if(d.manageCovers!==undefined){manageCover();return}
 if(d.coverPreview!==undefined){previewCoverLink();return}

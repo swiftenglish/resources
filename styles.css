@@ -518,3 +518,47 @@ body.dark .book-open,body.dark .course-back{color:#afd8b5}
  .teacher-home .home-book-shelf .book-tile:nth-child(n+4){display:grid}
 }
 @media(prefers-reduced-motion:reduce){.book-tile,.sidebar{transition:none!important}}
+
+
+/* Automatic Cover Finder: provider-backed candidate review, no automatic publishing. */
+.auto-cover-search{border:1px solid var(--edge);background:var(--panel2);padding:16px;border-radius:4px;margin:16px 0}
+.auto-cover-search-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:14px}
+.auto-cover-search-head h3{font-size:14px;margin:0;color:var(--ink);font-weight:600}
+.auto-cover-search-head span{font-size:10px;letter-spacing:.4px;color:var(--muted)}
+.auto-cover-search-fields{display:grid;grid-template-columns:minmax(0,2fr) minmax(135px,1fr);gap:10px;margin:0 0 11px}
+.auto-cover-search-fields label{display:grid;gap:5px;font-weight:600;font-size:11px;color:var(--ink2);min-width:0}
+.auto-cover-search-fields input{width:100%;min-width:0;height:40px;padding:9px 10px}
+.auto-cover-search-actions{display:flex;flex-wrap:wrap;gap:8px}
+.auto-cover-search-actions .btn{white-space:normal;text-align:left}
+.cover-lookup-results{margin-top:13px}
+.cover-lookup-status{font-size:11px;line-height:1.6;color:var(--ink2);margin:7px 0}
+.cover-lookup-warning{font-size:11px;line-height:1.5;color:#8c6b35;padding:7px 10px;background:#faf4e7;border:1px solid #ece0c8;border-radius:3px;margin:9px 0}
+.auto-cover-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}
+.auto-cover-candidate{display:grid;grid-template-columns:90px minmax(0,1fr);gap:11px;background:var(--panel);border:1px solid var(--edge);border-radius:4px;min-width:0;padding:9px;align-items:start}
+.auto-cover-thumb{display:grid;place-items:center;min-height:115px;background:#f0f2ee;padding:6px;border-radius:2px}
+.auto-cover-thumb img{display:block;max-height:126px;width:100%;max-width:80px;object-fit:contain}
+.auto-cover-metadata{display:flex;flex-direction:column;gap:6px;min-width:0;font-size:11px;line-height:1.4}
+.auto-cover-metadata strong{font-size:12px;color:var(--ink);overflow-wrap:anywhere}
+.auto-cover-metadata>span,.auto-cover-metadata>small{color:var(--muted);overflow-wrap:anywhere;font-size:10px}
+.auto-cover-metadata .auto-cover-match{font-weight:600;color:#416d54}
+.auto-cover-metadata .btn{align-self:flex-start;max-width:100%;white-space:normal;text-align:left;margin-top:3px}
+.cover-batch-summary{background:var(--panel2);padding:12px 14px;font-size:12px;color:var(--ink2);border:1px solid var(--edge);border-radius:3px}
+.cover-batch-results{display:grid;gap:14px;margin:15px 0 5px}
+.cover-batch-row{padding-bottom:13px;border-bottom:1px solid var(--edge);min-width:0}
+.cover-batch-row:last-child{border-bottom:0}
+.cover-batch-row-heading{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.cover-batch-row-heading strong{font-size:13px;color:var(--ink)}
+.cover-batch-row-heading span{font-size:10px;color:var(--muted);white-space:nowrap}
+.cover-manager .form-field{min-width:0}
+body.dark .auto-cover-search{background:#2e4039}
+body.dark .auto-cover-thumb{background:#354b40}
+body.dark .auto-cover-candidate,body.dark .cover-batch-summary{background:#24342f}
+body.dark .cover-lookup-warning{background:#493f2c;color:#e8d9ae;border-color:#71603e}
+body.dark .auto-cover-metadata .auto-cover-match{color:#a4cdb1}
+@media(max-width:680px){
+ .auto-cover-grid{grid-template-columns:1fr}
+ .auto-cover-search-fields{grid-template-columns:1fr}
+ .auto-cover-search-head{flex-direction:column;align-items:start;gap:3px}
+ .auto-cover-candidate{grid-template-columns:88px minmax(0,1fr)}
+ .cover-batch-row-heading{align-items:start;flex-direction:column;gap:2px}
+}
