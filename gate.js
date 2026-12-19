@@ -70,6 +70,8 @@
   // Client-side defence in depth while the public encrypted catalogue is being rebuilt.
   // Only SHA-256 hashes are published here; raw resource IDs remain in the private repository.
   const VERIFIED_DRIVE_HASHES=new Set([
+    '76778aa5ef80716b06cfcb4110a694e88f052ac04e31894b9c0bfe6867882abe',
+    'edb3cdb39ac3c14052832f10f7aec1b7337791f8af6f0287b44a552aaf22e05c',
     '3475616327cffcd0e77a40112cd8dae0c6b2330e9996e8252a8e045461bb1a46',
     'a75d3600497deab23dad00f3920d8b738907ba1eeea10359936471d6d0213cfd',
     '421d120f2ebdeb00dd356f7845547a1d00892363ac5850ed3dceaa8af9340039',
@@ -181,16 +183,24 @@
     if(approved.length===0)throw Error('No verified teacher-owned resources available. Contact the administrator.');
     return approved;
   }
-  async function unlock(password){
+  async function decryptCatalogue(p,password){
     if(!crypto.subtle)throw Error('HTTPS is required to unlock the portal.');
-    const p=await payload();
     if(p.version!==1||p.iterations<200000)throw Error('Invalid encrypted catalogue format.');
     const material=await crypto.subtle.importKey('raw',new TextEncoder().encode(password),'PBKDF2',false,['deriveKey']);
     const key=await crypto.subtle.deriveKey({name:'PBKDF2',salt:decode(p.salt),iterations:p.iterations,hash:'SHA-256'},material,{name:'AES-GCM',length:256},false,['decrypt']);
     const bytes=await crypto.subtle.decrypt({name:'AES-GCM',iv:decode(p.iv)},key,decode(p.ciphertext));
     const data=JSON.parse(new TextDecoder().decode(bytes));
     if(!Array.isArray(data)||!data.every(x=>x&&typeof x.title==='string'&&typeof x.url==='string'))throw Error('Invalid decrypted catalogue.');
-    return keepVerifiedOnly(data);
+    return data;
+  }
+  async function unlock(password){
+    const base=await decryptCatalogue(await payload(),password);
+    const response=await fetch('catalogue-supplement.json',{cache:'no-store'});
+    if(!response.ok)throw Error('Encrypted catalogue unavailable. Contact the portal administrator.');
+    const extra=await decryptCatalogue(await response.json(),password);
+    const merged=new Map(base.map(row=>[row.id,row]));
+    for(const row of extra)merged.set(row.id,row);
+    return keepVerifiedOnly([...merged.values()]);
   }
   form.addEventListener('submit',async e=>{
     e.preventDefault();
