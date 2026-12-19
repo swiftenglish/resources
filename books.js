@@ -51,39 +51,79 @@ const BOOK_COVER_SOURCES={
   "B1 PET Complete (revised exam)": [
     "https://i.ebayimg.com/images/g/ExMAAOSw4JpnrTth/s-l1200.jpg",
     "https://covers.openlibrary.org/b/isbn/9781108525213-M.jpg?default=false",
-    "https://pictures.abebooks.com/isbn/9781108525213-us.jpg",
-    "https://books.google.com/books/content?vid=ISBN9781108525213&printsec=frontcover&img=1&zoom=1&source=gbs_api"
+    "https://pictures.abebooks.com/isbn/9781108525213-us.jpg"
   ],
   "B1 PET Compact (revised exam)": [
     "https://cdn1.fahasa.com/media/catalog/product/i/m/image_195509_1_30248.jpg",
     "https://covers.openlibrary.org/b/isbn/9781108616195-M.jpg?default=false",
-    "https://pictures.abebooks.com/isbn/9781108616195-us.jpg",
-    "https://books.google.com/books/content?vid=ISBN9781108616195&printsec=frontcover&img=1&zoom=1&source=gbs_api"
+    "https://pictures.abebooks.com/isbn/9781108616195-us.jpg"
   ],
   "PET for Schools Complete Student Book": [
     "https://website-assets.studocu.com/img/document_thumbnails/820d5b979ab967545a95e7ef22566ec9/thumb_1200_1553.png",
     "https://static.imosver.com/imagenes_small/9781108/978110853905.jpg",
     "https://pictures.abebooks.com/isbn/9781108539050-us.jpg",
-    "https://covers.openlibrary.org/b/isbn/9781108539050-M.jpg?default=false",
-    "https://books.google.com/books/content?vid=ISBN9781108539050&printsec=frontcover&img=1&zoom=1&source=gbs_api"
+    "https://covers.openlibrary.org/b/isbn/9781108539050-M.jpg?default=false"
   ],
   "B2 FCE Complete (2nd edition)": [
     "https://pictures.abebooks.com/isbn/9781107633902-us.jpg",
-    "https://covers.openlibrary.org/b/isbn/9781107633902-M.jpg?default=false",
-    "https://books.google.com/books/content?vid=ISBN9781107633902&printsec=frontcover&img=1&zoom=1&source=gbs_api"
+    "https://covers.openlibrary.org/b/isbn/9781107633902-M.jpg?default=false"
   ],
   "C1 CAE Complete (3rd edition)": [
     "https://images.thalia.media/-/BF2000-2000/f2dff1a1900f491898d11d2a03d2c861/complete-advanced-third-edition-student-s-book-with-answers-with-digital-pack-klett-sprachen-gmbh.jpeg",
-    "https://covers.openlibrary.org/b/isbn/9783125352537-M.jpg?default=false",
-    "https://books.google.com/books/content?vid=ISBN9783125352537&printsec=frontcover&img=1&zoom=1&source=gbs_api"
+    "https://covers.openlibrary.org/b/isbn/9783125352537-M.jpg?default=false"
   ],
   "C1 CAE Compact (2015 spec)": [
     "https://armazemdolivro.cdn.magazord.com.br/img/2025/02/produto/1530/compact-advanced-student-s-book-without-answer-c1-english-profile.png",
     "https://pictures.abebooks.com/isbn/9781107418080-us.jpg",
-    "https://covers.openlibrary.org/b/isbn/9781107418080-M.jpg?default=false",
-    "https://books.google.com/books/content?vid=ISBN9781107418080&printsec=frontcover&img=1&zoom=1&source=gbs_api"
+    "https://covers.openlibrary.org/b/isbn/9781107418080-M.jpg?default=false"
   ]
 };
+
+function coverISBN(value){
+ const isbn=String(value||"").replace(/[\s-]/g,"").toUpperCase();
+ if(/^\d{13}$/.test(isbn)&&[...isbn].reduce((n,c,i)=>n+Number(c)*(i%2?3:1),0)%10===0)return isbn;
+ if(/^\d{9}[\dX]$/.test(isbn)&&[...isbn].reduce((n,c,i)=>n+(c==="X"?10:Number(c))*(10-i),0)%11===0)return isbn;
+ return "";
+}
+function coverSearchTitle(g){
+ return [g.name,g.edition==="Edition not specified"||g.edition==="Revised exam"?"":g.edition].filter(Boolean).join(" ");
+}
+function knownCoverCandidates(g){
+ const entries=[];
+ for(const [title,urls] of Object.entries(BOOK_COVER_SOURCES)){
+  const level=title.match(/^[ABC][12]\b/i)?.[0]||(/\bPET\b/i.test(title)?"B1":/\bFCE\b/i.test(title)?"B2":/\bCAE\b/i.test(title)?"C1":/\bCPE\b/i.test(title)?"C2":"");
+  const identity=bookIdentity({title,level});
+  if(identity?.key!==g.key&&!g.records.some(r=>r.title===title))continue;
+  for(const image of urls)entries.push({image,title,source:"Existing reference",detail:"Check the edition before saving."});
+ }
+ return entries;
+}
+function parseOpenLibraryCovers(data){
+ return (Array.isArray(data?.docs)?data.docs:[]).filter(r=>r&&Number.isSafeInteger(r.cover_i)&&r.cover_i>0&&typeof r.title==="string").map(r=>({
+  image:"https://covers.openlibrary.org/b/id/"+r.cover_i+"-M.jpg?default=false",
+  title:[r.title,r.subtitle].filter(x=>typeof x==="string"&&x).join(" — ").slice(0,240),
+  source:"Open Library",
+  detail:[Array.isArray(r.publisher)?r.publisher.slice(0,2).join(", "):"",Number.isInteger(r.first_publish_year)?String(r.first_publish_year):"",Array.isArray(r.isbn)?r.isbn.filter(x=>typeof x==="string").slice(0,2).join(" / "):""].filter(Boolean).join(" · ").slice(0,250)
+ }));
+}
+async function lookupBookCovers(g,title,isbn,fetcher=fetch){
+ const candidates=knownCoverCandidates(g);
+ const code=coverISBN(isbn);
+ if(isbn&&!code)throw Error("Enter a valid ISBN-10 or ISBN-13.");
+ if(code)candidates.unshift({image:"https://covers.openlibrary.org/b/isbn/"+code+"-M.jpg?default=false",title:g.name,source:"Open Library ISBN",detail:"ISBN "+code+" · Verify the cover."});
+ const query=String(title||"").trim().slice(0,160);
+ if(!code&&!query)throw Error("Enter a title or ISBN.");
+ const endpoint="https://openlibrary.org/search.json?"+(code?"q="+encodeURIComponent("isbn:"+code):"title="+encodeURIComponent(query))+"&fields=title,subtitle,cover_i,isbn,publisher,first_publish_year&limit=12";
+ let error="";
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),9000);
+ try{
+  const response=await fetcher(endpoint,{signal:controller.signal,headers:{Accept:"application/json"},credentials:"omit",referrerPolicy:"no-referrer"});
+  if(!response.ok)throw Error("HTTP "+response.status);
+  candidates.push(...parseOpenLibraryCovers(await response.json()));
+ }catch(e){error=e?.name==="AbortError"?"Open Library timed out. Try again.":"Open Library is unavailable. Try again or use a saved reference."}
+ finally{clearTimeout(timer)}
+ return {items:[...new Map(candidates.map(x=>[x.image,x])).values()].slice(0,16),error};
+}
 (function mountBooks(){
  "use strict";
  const levels={A2:"Key",B1:"Preliminary",B2:"First",C1:"Advanced",C2:"Proficiency"},groups=groupCatalogue(window.SWIFT_CATALOGUE||[]);
@@ -182,7 +222,7 @@ const BOOK_COVER_SOURCES={
   addStat("Book groups",groups.length);addStat("Indexed resources",totalResources);addStat("Books with covers",coverCount);addStat("Custom cover assignments",customCount);
   panel.append(stats);
   const editor=node("section","admin-panel");
-  editor.append(node("h2","","Book cover management"),node("p","muted","Assign a cover from an HTTPS image URL or upload a JPG, PNG or WebP. Changes are saved in this browser."));
+  editor.append(node("h2","","Book cover management"),node("p","muted","Search for a book cover, paste an image URL or upload a JPG, PNG or WebP. Changes are saved in this browser."));
   const select=node("select","admin-input");select.setAttribute("aria-label","Select a book");
   groups.forEach(g=>{const opt=node("option","",g.level+" · "+g.name+" · "+g.edition);opt.value=g.key;select.append(opt)});
   select.value=coverSelection;
@@ -198,7 +238,46 @@ const BOOK_COVER_SOURCES={
   const importButton=button("Import cover assignments","small-button",()=>importInput.click());
   const importInput=node("input","admin-file");importInput.type="file";importInput.accept=".json,application/json";importInput.hidden=true;
   const actions=node("div","admin-actions");actions.append(chooseFile,save,reset,exportButton,importButton);
-  editor.append(field("Book / edition",select),preview,field("Cover image URL",urlInput),fileInput,importInput,actions,status);
+
+  const searchPanel=node("section","admin-cover-search");
+  searchPanel.append(node("h3","","Find book covers"),node("p","muted","Search Open Library by title or ISBN. Review the image and edition before saving a cover to this browser."));
+  const searchTitle=node("input","admin-input");searchTitle.type="search";searchTitle.placeholder="Book title";searchTitle.autocomplete="off";
+  const searchISBN=node("input","admin-input");searchISBN.type="text";searchISBN.placeholder="ISBN-10 or ISBN-13 (optional)";searchISBN.autocomplete="off";
+  const searchButton=button("Find covers","secondary",runCoverSearch);
+  const searchStatus=node("p","admin-status","");searchStatus.setAttribute("role","status");
+  const results=node("div","cover-results");
+  searchPanel.append(field("Search title",searchTitle),field("ISBN (optional)",searchISBN),searchButton,searchStatus,results);
+  let searchSerial=0;
+  async function runCoverSearch(){
+   const g=selected();if(!g)return;
+   const serial=++searchSerial;
+   searchButton.disabled=true;results.replaceChildren();searchStatus.textContent="Searching for covers…";
+   try{
+    const found=await lookupBookCovers(g,searchTitle.value,searchISBN.value.trim());
+    if(serial!==searchSerial||!searchPanel.isConnected)return;
+    searchStatus.textContent=[found.items.length?found.items.length+" cover candidates. Check the edition before saving.":"No cover candidates found. Try a shorter title or ISBN.",found.error].filter(Boolean).join(" ");
+    for(const c of found.items){
+     if(!safeCover(c.image))continue;
+     const card=node("article","cover-result");
+     const img=node("img","cover-result-img");img.alt=c.title;img.loading="lazy";img.referrerPolicy="no-referrer";
+     const use=button("Save this cover","small-button",()=>{
+      if(serial!==searchSerial||selected()?.key!==g.key)return;
+      pendingCoverData="";urlInput.value=c.image;refreshPreview(c.image);
+      saveCover();
+      preview.scrollIntoView?.({block:"nearest"});
+     });
+     use.disabled=true;
+     img.addEventListener("load",()=>{if(img.naturalWidth>1&&img.naturalHeight>1)use.disabled=false;else card.replaceChildren(node("p","muted","No image available."))});
+     img.addEventListener("error",()=>{card.replaceChildren(node("p","muted","Image unavailable: "+c.title))});
+     card.append(img,node("strong","cover-result-title",c.title),node("p","muted",c.source+(c.detail?" · "+c.detail:"")),use);
+     results.append(card);img.src=c.image;
+    }
+   }catch(e){if(serial===searchSerial&&searchPanel.isConnected)searchStatus.textContent=e.message||"Cover search failed."}
+   finally{if(serial===searchSerial)searchButton.disabled=false}
+  }
+  for(const input of [searchTitle,searchISBN])input.addEventListener("keydown",e=>{if(e.key==="Enter"&&!searchButton.disabled){e.preventDefault();runCoverSearch()}});
+
+  editor.append(field("Book / edition",select),preview,field("Cover image URL",urlInput),fileInput,importInput,actions,status,searchPanel);
   panel.append(editor);
   const catalogue=node("section","admin-panel");
   catalogue.append(node("h2","","Catalogue and access"),node("p","muted","The encrypted catalogue is read-only in this interface. Adding or removing Drive resources, changing ownership, or updating answer-key access requires an authorised catalogue update. Google Drive permissions remain the access control for the underlying files."));
@@ -216,6 +295,7 @@ const BOOK_COVER_SOURCES={
    const src=coverFor(g),custom=currentOverride(g);
    refreshPreview(src);urlInput.value=custom.startsWith("https://")?custom:"";
    pendingCoverData="";fileInput.value="";
+   searchSerial++;searchButton.disabled=false;searchTitle.value=coverSearchTitle(g);searchISBN.value="";results.replaceChildren();searchStatus.textContent="";
    status.textContent=custom?"Custom cover assigned in this browser.":src?"Using the catalogue cover.":"No cover assigned yet.";
   }
   function persistOverrides(next){
