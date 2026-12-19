@@ -90,13 +90,13 @@ const BOOK_COVER_SOURCES={
  const $=id=>document.getElementById(id);
  const node=(tag,cls,txt)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(txt!==undefined)e.textContent=txt;return e};
  const read=(key,fallback)=>{try{return JSON.parse(localStorage.getItem(key))??fallback}catch{return fallback}};
- const old=read("swift.teacher.workspace.v3",{}),savedKey="swift.books.favourites.v1";
+ const oldValue=read("swift.teacher.workspace.v3",{}),old=oldValue&&typeof oldValue==="object"&&!Array.isArray(oldValue)?oldValue:{},savedKey="swift.books.favourites.v1";
  let saved=new Set(Array.isArray(read(savedKey,null))?read(savedKey,[]):groups.filter(g=>g.ids.some(id=>Array.isArray(old.savedIds)&&old.savedIds.includes(id))).map(g=>g.key));
  let level="All",series="All",query="",favourites=false;
  const root=document.documentElement;
  const mode=read("swift.books.dark.v1",null);
  if(mode===true||(mode===null&&old.dark===true))root.dataset.theme="dark";
- const setStorage=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
+ const setStorage=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch{return false}};
  const button=(label,cls,handler)=>{const b=node("button",cls,label);b.type="button";b.addEventListener("click",handler);return b};
  const link=(title,url)=>{const a=node("a","drive-link",title);a.href=url;a.target="_blank";a.rel="noopener noreferrer";return a};
  const safeCover=x=>typeof x==="string"&&x.length<650000&&(/^https:\/\/[^ ]+$/i.test(x)||/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/i.test(x));
@@ -163,9 +163,129 @@ const BOOK_COVER_SOURCES={
   showRole("book");const initial=g.items.find(r=>r.role==="book"&&previewUrl(r.url));if(initial)showFile(initial);
   body.append(reader,materials);panel.append(body);title.querySelector("h1").tabIndex=-1;title.querySelector("h1").focus();
  }
+
+ let coverSelection=groups[0]?.key||"";
+ function showAdmin(){
+  $("library").hidden=true;$("workspace-detail").hidden=false;
+  const panel=$("workspace-detail");panel.replaceChildren();
+  const top=node("div","detail-top"),back=button("Back to books","secondary",showLibrary),title=node("div","detail-title");
+  title.append(node("h1","","Administration"),node("p","muted","Manage book covers and local library settings."));
+  top.append(back,title);panel.append(top);
+  const knownIds=new Set(groups.flatMap(g=>g.ids));
+  const overrides=()=>old.coverOverrides&&typeof old.coverOverrides==="object"&&!Array.isArray(old.coverOverrides)?old.coverOverrides:{};
+  const coverCount=groups.filter(g=>!!coverFor(g)).length;
+  const customCount=Object.keys(overrides()).filter(id=>knownIds.has(id)&&safeCover(overrides()[id])).length;
+  const totalResources=groups.reduce((n,g)=>n+g.items.length,0);
+  const stats=node("div","admin-stats");
+  const addStat=(label,value)=>{const card=node("div","admin-stat");card.append(node("span","admin-stat-label",label),node("strong","admin-stat-value",String(value)));stats.append(card)};
+  addStat("Book groups",groups.length);addStat("Indexed resources",totalResources);addStat("Books with covers",coverCount);addStat("Custom cover assignments",customCount);
+  panel.append(stats);
+  const editor=node("section","admin-panel");
+  editor.append(node("h2","","Book cover management"),node("p","muted","Assign a cover from an HTTPS image URL or upload a JPG, PNG or WebP. Changes are saved in this browser."));
+  const select=node("select","admin-input");select.setAttribute("aria-label","Select a book");
+  groups.forEach(g=>{const opt=node("option","",g.level+" · "+g.name+" · "+g.edition);opt.value=g.key;select.append(opt)});
+  select.value=coverSelection;
+  const field=(labelText,control)=>{const wrap=node("label","admin-field");wrap.append(node("span","admin-field-label",labelText),control);return wrap};
+  const preview=node("div","admin-cover-preview");
+  const status=node("p","admin-status","Select a book to manage its cover.");
+  const urlInput=node("input","admin-input");urlInput.type="url";urlInput.placeholder="https://… image address";urlInput.autocomplete="off";
+  const fileInput=node("input","admin-file");fileInput.type="file";fileInput.accept="image/jpeg,image/png,image/webp";fileInput.hidden=true;
+  const chooseFile=button("Upload image","secondary",()=>fileInput.click());
+  const save=button("Save cover","small-button",saveCover);
+  const reset=button("Reset to catalogue cover","small-button",resetCover);
+  const exportButton=button("Export cover assignments","small-button",exportCovers);
+  const importButton=button("Import cover assignments","small-button",()=>importInput.click());
+  const importInput=node("input","admin-file");importInput.type="file";importInput.accept=".json,application/json";importInput.hidden=true;
+  const actions=node("div","admin-actions");actions.append(chooseFile,save,reset,exportButton,importButton);
+  editor.append(field("Book / edition",select),preview,field("Cover image URL",urlInput),fileInput,importInput,actions,status);
+  panel.append(editor);
+  const catalogue=node("section","admin-panel");
+  catalogue.append(node("h2","","Catalogue and access"),node("p","muted","The encrypted catalogue is read-only in this interface. Adding or removing Drive resources, changing ownership, or updating answer-key access requires an authorised catalogue update. Google Drive permissions remain the access control for the underlying files."));
+  const legacy=node("a","secondary","Previous library & lesson planner");legacy.href="legacy.html";catalogue.append(legacy);panel.append(catalogue);
+  let pendingCoverData="";
+  function selected(){return groups.find(g=>g.key===select.value)||groups[0]}
+  function currentOverride(g){return g?.ids.map(id=>overrides()[id]).find(safeCover)||""}
+  function refreshPreview(src){
+   preview.replaceChildren();
+   if(src){const img=node("img","admin-cover-image");img.alt="Selected book cover preview";img.loading="lazy";img.src=src;img.addEventListener("error",()=>{preview.replaceChildren(node("span","muted","The selected image could not be loaded."))});preview.append(img)}
+   else preview.append(node("span","muted","No cover assigned"));
+  }
+  function refreshEditor(){
+   const g=selected();if(!g)return;
+   const src=coverFor(g),custom=currentOverride(g);
+   refreshPreview(src);urlInput.value=custom.startsWith("https://")?custom:"";
+   pendingCoverData="";fileInput.value="";
+   status.textContent=custom?"Custom cover assigned in this browser.":src?"Using the catalogue cover.":"No cover assigned yet.";
+  }
+  function persistOverrides(next){
+   const previous=old.coverOverrides;
+   old.coverOverrides=next;
+   if(!setStorage("swift.teacher.workspace.v3",old)){old.coverOverrides=previous;status.textContent="Unable to save. Check available browser storage.";return false}
+   status.textContent="Saved in this browser. Export the assignments to transfer them to the private catalogue.";
+   return true;
+  }
+  function saveCover(){
+   const g=selected();if(!g)return;
+   const value=urlInput.value.trim()||pendingCoverData;
+   if(!safeCover(value)){status.textContent="Enter a valid HTTPS image URL or upload an image first.";return}
+   const next={...overrides()};g.ids.forEach(id=>{next[id]=value});
+   if(persistOverrides(next)){refreshEditor();status.textContent="Cover saved in this browser. Export the assignments to share them with the catalogue."}
+  }
+  function resetCover(){
+   const g=selected();if(!g)return;
+   const next={...overrides()};g.ids.forEach(id=>delete next[id]);
+   if(persistOverrides(next)){refreshEditor();status.textContent="Custom cover removed. The catalogue cover will be used instead."}
+  }
+  function downloadJson(name,data){
+   const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"}),href=URL.createObjectURL(blob),a=node("a","");
+   a.href=href;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(href),2000);
+  }
+  function exportCovers(){
+   const covers=Object.fromEntries(Object.entries(overrides()).filter(([id,url])=>knownIds.has(id)&&safeCover(url)));
+   if(!Object.keys(covers).length){status.textContent="There are no custom cover assignments to export.";return}
+   downloadJson("swift-books-cover-assignments.json",{version:1,covers});
+   status.textContent="Cover assignments exported. Keep this file private until the catalogue is updated.";
+  }
+  function importCovers(file){
+   if(!file)return;if(file.size>8*1024*1024){status.textContent="The import file must be smaller than 8 MB.";return}
+   const reader=new FileReader();
+   reader.onload=()=>{
+    try{
+     const data=JSON.parse(reader.result);
+     if(data.version!==1||!data.covers||typeof data.covers!=="object"||Array.isArray(data.covers))throw Error("Invalid file");
+     const incoming=Object.fromEntries(Object.entries(data.covers).filter(([id,url])=>knownIds.has(id)&&safeCover(url)));
+     if(!Object.keys(incoming).length){status.textContent="No matching cover assignments were found.";return}
+     if(persistOverrides({...overrides(),...incoming})){refreshEditor();status.textContent=Object.keys(incoming).length+" cover assignments imported into this browser."}
+    }catch{status.textContent="Could not read this cover assignment file."}
+    importInput.value="";
+   };
+   reader.readAsText(file);
+  }
+  select.addEventListener("change",()=>{coverSelection=select.value;refreshEditor()});
+  fileInput.addEventListener("change",()=>{
+   const file=fileInput.files?.[0];if(!file)return;
+   if(!["image/jpeg","image/png","image/webp"].includes(file.type)||file.size>10*1024*1024){status.textContent="Upload a JPG, PNG or WebP under 10 MB.";fileInput.value="";return}
+   const objectUrl=URL.createObjectURL(file),img=new Image();
+   img.onload=()=>{
+    URL.revokeObjectURL(objectUrl);
+    const scale=Math.min(1,360/img.naturalWidth,500/img.naturalHeight),canvas=document.createElement("canvas");
+    canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));
+    const ctx=canvas.getContext("2d");ctx.fillStyle="#fff";ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(img,0,0,canvas.width,canvas.height);
+    let value=canvas.toDataURL("image/jpeg",.78);if(value.length>500000)value=canvas.toDataURL("image/jpeg",.58);
+    if(!safeCover(value)){status.textContent="Image is too large after compression. Try a smaller image.";return}
+    pendingCoverData=value;urlInput.value="";refreshPreview(value);status.textContent="Image ready. Select Save cover to keep it.";
+   };
+   img.onerror=()=>{URL.revokeObjectURL(objectUrl);status.textContent="Could not read that image."};
+   img.src=objectUrl;
+  });
+  importInput.addEventListener("change",()=>importCovers(importInput.files?.[0]));
+  refreshEditor();
+ }
+
  document.querySelectorAll("[data-level]").forEach(b=>b.addEventListener("click",()=>{level=b.dataset.level;favourites=false;showLibrary()}));
  document.querySelectorAll("[data-series]").forEach(b=>b.addEventListener("click",()=>{series=b.dataset.series;showLibrary()}));
  $("saved-nav").addEventListener("click",()=>{favourites=true;level="All";showLibrary()});
+ $("admin-nav").addEventListener("click",showAdmin);
  $("book-search").addEventListener("input",e=>{query=e.target.value;showLibrary()});
  $("theme-toggle").addEventListener("click",()=>{const dark=root.dataset.theme!=="dark";root.dataset.theme=dark?"dark":"light";setStorage("swift.books.dark.v1",dark);$("theme-toggle").textContent=dark?"Light mode":"Dark mode"});
  $("theme-toggle").textContent=root.dataset.theme==="dark"?"Light mode":"Dark mode";showLibrary();
