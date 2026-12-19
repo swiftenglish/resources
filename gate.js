@@ -278,10 +278,13 @@
   }
   async function unlock(password){
     const base=await decryptCatalogue(await payload(),password);
-    const response=await fetch('catalogue-supplement.json',{cache:'no-store'});
-    if(!response.ok)throw Error('Encrypted catalogue unavailable. Contact the portal administrator.');
-    const extra=await decryptCatalogue(await response.json(),password);
-    const additions=Array.isArray(extra)?extra:extra.rows;
+    const files=['catalogue-supplement.json','catalogue-supplement-2.json','catalogue-supplement-3.json'];
+    const extras=await Promise.all(files.map(async name=>{
+      const response=await fetch(name,{cache:'no-store'});
+      if(!response.ok)throw Error('Encrypted catalogue unavailable. Contact the portal administrator.');
+      return decryptCatalogue(await response.json(),password);
+    }));
+    const additions=extras.flatMap(extra=>Array.isArray(extra)?extra:extra.rows);
     if(!Array.isArray(additions))throw Error('Invalid encrypted catalogue supplement.');
     const managed=row=>['A2','B1','B2','C1','C2'].includes(String(row.level||'').toUpperCase())&&/(compact|complete|trainer|ready\s+for\s+c2)/i.test(String(row.title||''));
     const merged=new Map(base.filter(row=>!managed(row)).map(row=>[String(row.id),row]));
