@@ -17,10 +17,11 @@ function bookIdentity(row){
  const n=series==="Trainer"?(title.match(/\btrainer\s*(?:for\s+schools\s*|schools\s*)?([123])\b/i)?.[1]||(/orange book/i.test(title)&&level==="C1"?"1":"")):"";
  const ed=title.match(/\b([1-9])\s*(?:st|nd|rd|th)\s*(?:ed(?:ition)?\.?)?/i)?.[1]||title.match(/\b([1-9])\s*ed(?:ition)?\b/i)?.[1]||"";
  const spec=/2015\s*spec/i.test(title)?"2015 specification":/revised exam/i.test(title)?"Revised exam":"";
- const edition=ed?["","1st","2nd","3rd","4th","5th","6th","7th","8th","9th"][Number(ed)]+" edition":spec;
+ const yearEdition=title.match(/\b(20\d{2})\s+edition\b/i)?.[1]||"";
+ const edition=ed?["","1st","2nd","3rd","4th","5th","6th","7th","8th","9th"][Number(ed)]+" edition":yearEdition?yearEdition+" edition":spec;
  const exam={A2:"Key",B1:"Preliminary",B2:"First",C1:"Advanced",C2:"Proficiency"}[level];
  const name=series==="Ready for C2"?series:series==="Trainer"?exam+(schools?" for Schools":"")+" Trainer"+(n?" "+n:""):series+" "+exam+(schools?" for Schools":"");
- return {key:[level,series,schools?"schools":"standard",n,ed||spec||"unspecified"].join("|"),level,series,name,edition:edition||"Edition not specified"};
+ return {key:[level,series,schools?"schools":"standard",n,ed||yearEdition||spec||"unspecified"].join("|"),level,series,name,edition:edition||"Edition not specified"};
 }
 
 function resourceRole(row){
