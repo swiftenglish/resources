@@ -25,7 +25,7 @@
   screen.setAttribute('role','dialog');screen.setAttribute('aria-modal','true');
   screen.setAttribute('aria-label','Staff password');
   screen.innerHTML='<div class="panel"><img src="logo.png" alt="Swift English School">'
-    +'<h1>Teacher library</h1><p>Enter the staff password to access your teaching resources.</p>'
+    +'<h1>'+(document.documentElement.dataset.startView==='books'?'Swift Books':'Teacher library')+'</h1><p>Enter the staff password to access your teaching resources.</p>'
     +'<form id="swift-unlock"><label for="swift-password">Staff password</label>'
     +'<input id="swift-password" type="password" autocomplete="current-password" required autofocus>'
     +'<button type="submit">Open the library</button><div class="message" role="status" aria-live="polite" id="swift-message"></div></form>'
@@ -176,7 +176,7 @@
       window.SWIFT_CATALOGUE=await unlock(input.value);
       input.value='';
       const app=document.createElement('script');
-      app.src='app.js';
+      app.src=document.documentElement.dataset.startView==='books'?'books.js':'app.js';
       app.onerror=()=>{message.textContent='Unable to load portal. Reload the page.';button.disabled=false;};
       app.onload=()=>{
         document.documentElement.classList.remove('swift-locked');screen.remove();
