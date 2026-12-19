@@ -287,6 +287,7 @@ const BOOK_COVER_SOURCES={
  document.querySelectorAll("[data-series]").forEach(b=>b.addEventListener("click",()=>{series=b.dataset.series;showLibrary()}));
  $("saved-nav").addEventListener("click",()=>{favourites=true;level="All";showLibrary()});
  $("admin-nav").addEventListener("click",showAdmin);
+ $("manage-resources-nav")?.addEventListener("click",showAdmin);
  $("book-search").addEventListener("input",e=>{query=e.target.value;showLibrary()});
  $("theme-toggle").addEventListener("click",()=>{const dark=root.dataset.theme!=="dark";root.dataset.theme=dark?"dark":"light";setStorage("swift.books.dark.v1",dark);$("theme-toggle").textContent=dark?"Light mode":"Dark mode"});
  $("theme-toggle").textContent=root.dataset.theme==="dark"?"Light mode":"Dark mode";showLibrary();
