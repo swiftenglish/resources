@@ -70,6 +70,84 @@
   // Client-side defence in depth while the public encrypted catalogue is being rebuilt.
   // Only SHA-256 hashes are published here; raw resource IDs remain in the private repository.
   const VERIFIED_DRIVE_HASHES=new Set([
+    '012722fd455c77e9c59ba0824b26a9d2055ead8ddcf34c6af241ece490f521c9',
+    '0a104c8d01d32e4d25e63bba082d66131e3d5168d8a517bb68f2ec0029e7aaf5',
+    'badbe6276f75b8b6758b39923d85c21ef23bc1b67ea3e170855e19c9be78f98b',
+    '28a5a1ffad12284de8683aafeec699782c674f86f0777b94c2e86778d296a50a',
+    'cc75fb5965b1db9e3efdbb2d7d306df85d9a5fde196baa984a9127896a0ea0aa',
+    'befaeee2ab5dee8d79b025923715cd011d85914385588494763d347900c1669c',
+    '20f7ed5cd5e2fcf43456b6800a3f7d8527123a19e206f46abe9afac8309c4ea8',
+    '4a2a5ad9248b2ed24e32ca5c662f55e197b58423f7d9465288214fa22dca0d05',
+    '9b5f5930326e91ee7b128b7f0e0b720c02adf733d0ebf6450d487b7f4a2dfff3',
+    'ef2cf7731df54e7af61502bc5e49899c79882cbbf542d73ee88a5070e3c897a6',
+    'a9848d824a81c848f0614687f423a46116b568c0725c71dd4ade87cbdf8dc34c',
+    'd462dc284c7057ef0b32caf0b60b8b5bb695bd1453373135b8cc5711f6476d4d',
+    '7defc14fcdfd8ec28c4078d922f46051462b59b6483b17db88394c838b088c2d',
+    '669d9b8ceda3bcc257bf30ff1ef19957a2fdeb65ee85d86ead382afeda16cbd9',
+    '2566c22ecd70ae8651b51ab3f3e9e848d826917dd2eebfed47f553792cfe9e91',
+    '06d5a630963a5f39d8faa1c6fe59c5e9814584b2c46e94d8a7ad0af78a3fbf40',
+    '84f6f3a3ef373b9517bf81209df1756483a1e2d3b9064b71cd28aff4a0deb55d',
+    '76778aa5ef80716b06cfcb4110a694e88f052ac04e31894b9c0bfe6867882abe',
+    'edb3cdb39ac3c14052832f10f7aec1b7337791f8af6f0287b44a552aaf22e05c',
+    'a75d3600497deab23dad00f3920d8b738907ba1eeea10359936471d6d0213cfd',
+    '93d7ac5a7aeedbefff5ed754c82f6061fe2a8348cc9f43753ef273b80bbc8e60',
+    '55852302e514537c0f2ba06c2c6cbdcc5fd06a3f61bdcf4225d54ead2bbf3287',
+    'bb2b7662c0aede31c84ced9457443ca7849614d277db9c9d968fdcc2b517deaf',
+    '0c2eb67c309b62dc17f55ff4a14d084545440d741e997fc3721d3be6603c3236',
+    '8a0c6efdcb7ab9771be32d26bb8fa342f0d55126c2192c01f527f3fadb2d4ced',
+    '36b08e15e28a682f9fd80cfb777efa57c61d3e058e4356746d3342b5f468ca1d',
+    'f336a2f63b106c3db9a3e6c277ded1125cd7917d242992f9b696610b0108ec59',
+    '1eb1bec0880efd0db46b64254787e6f08c73c8a12d18a45fe34041450be0a3dc',
+    'ba6213a68a20dbc2ab2f3ef1cfa0307d8b3fa13954a074e2200b587e1f5357fe',
+    '7e745101d704d6fdf6e19f9b783347e7d54090ceb377effd206fe043f3a23a8e',
+    'f799a24d6b25342fb6a144cf05522d324554e246b037b1ca483876b1ae984c8c',
+    '018bae5e69597997904103237652de198ad1d24e22981a84e074ad8121bf7bf2',
+    'd63d572cd1d57326b034e208e8f30060ff87b091862aa56416143ec1d22c57d8',
+    '841038867c1e5d86a3bd19b86375a3176d4460ab949f24b07f71ca4eb91c329f',
+    '138b964262ea0c0b0de437982571df50b6c31dfa29022f336fab9bc595193804',
+    '0b46ccd4d5b0e7cb507b89c39d7aeffbf1bf8a84e9c3b1f9590ae4aeb77eca9c',
+    'c01819834718052808e2a8a6fed9b7c0100c2247c7423c0d646305500736e44b',
+    'c3c383d0dacdf1672cd3faf3c5d908f01b7924fa6aed79934836855ac00384bd',
+    '1d131c0589c875faf15d41e377d4233f9e098f747f7b9373803f38b372de199c',
+    '5f5e5f09ee4d216dd1b9036180effd775da825e64f5c83479354b3b7404454e2',
+    '92acc3a90b3c5dcc489f4bd48fe897da7d915956c317767d9018c3f7adb4c04d',
+    '8ebae4a5acbb9fd94874b3ef26888610dc4cfb63c343e7218f03eafd90d40a9a',
+    '614cd141e67fbfe1aa96b2ed2f25eeaff553cbd106cdcd098eeb7f5d947e4878',
+    'cb773f312a4ec99d13fa6bff50e41a111e98e2ea9ce1b9f7c50fc1f973d40300',
+    '56455f81c7e8dda40da162fde060a4840074140b8f38d6b8dbd25907e6ec2b31',
+    'cecefae0c503b4069ea296e9873dc33c06f1c5bd07782849edf3310d03e040b3',
+    '402db65a38be141ffd29147195e3ac4361b67b9d06d12113f2d146365fbb12dc',
+    '9cd7e3b26431cab2059b3ad282b5da571df0c03c8ead09101d8819534d3d905b',
+    'e7f2cda0e674079c471147daa5032e813a6e4c5ec9d809b352169239dc80062d',
+    '44619931c2981297cf1dcaaae213eb52502dd1f25558a8bf67f80e276fbfa2c1',
+    '902dc1bd18d61c9e0c584e5b4077577cbbc324e6067321c1e32ca1726fc7b436',
+    '26cf36d5d177ddd3ceab9a5c35a884546da2d86b024f0a7a20dff65641add76e',
+    '24e14eea87837fa9d6ce745335f4a233f378fd93fe266edabecb300a1fc88ea5',
+    'f6e14fa468930d5242d77577aa0958d59df2a727882230aa6ffb60c559701035',
+    '6c462621c4e49ad8e65030261eeed2e3654f0bdfb2cbe5688c40abf1c3cc0aa9',
+    'c9c2008b8cf75798722481ceddad3f6ae94752260884b726236a95bb7e6e7570',
+    '7da86f93a40e24426ea084fd831b1ed97140ff1cfeb52c3a144c9622fd122e8a',
+    'dc8daa5f5217fde984563ade882363b1d8ed1323bdd46e4108c4e02f8651df60',
+    '8e03f35f8d71de1749b81810a2c8dd8b33404cff33f84ebd0eb43af012ad59e6',
+    '7eb81fa3d90534b8fad4a2076e530c03701909c4d68e4f76396af5ba5d9733c2',
+    'f3725abb8f68e40b733502942b1c053de0cbcf6626129e7591f9711572e2023e',
+    'a03242808d10d9451bcda395ca6d6a2808fc24a4a5e6129b51d00841c7393e8c',
+    '5e7a5eb284d2b77b3ae3ddbce8b31e4b8470dcc83cbf46769c929bad96ace882',
+    '482d8f83e8912fc803b91085e477d4318bf74cc04f4870092bc120ff2d71a83e',
+    '0df150509b3ba276a688687e4ca959425574baae8009aa7c2a5a3e8c2b9b1a63',
+    'c28b72b146ee644832fc45fe1f884cdb7fad4f14c9bbf039d5b887050ced445c',
+    '6442dcde83745c3597fab4eb94cc05bfa6e732df989433e1103d786c28945bad',
+    'c4bb39644d88a15d5c1198c2ea029b7ed815f49f25c107b6a167088c9aa00b29',
+    '9ad050ddbf2713ef55882f1a2e89c94243f4723b18db5df52709137edb5c5a47',
+    'd7f9c222fd2db3df88f7c3e5cde6630602a831c6c989ea3b5509eff2135e18f8',
+    '8789721d4a8239feaa29340a75780e8225ee17df439ce64d2500c6e9657bd382',
+    '9b3ae9c52e89e37465641019422b6e44a3fb529e25b7133bc96ccbc6add73db1',
+    'aa1e9baf212418aa97c8d4db33650c81796952f3bccacb327639e59e6d4ae22b',
+    'cd4b6f622e8f7efff31de565bbd9d2d961e62479c536fc4386de56f9a158705b',
+    'f3cce83c4124a1018edcd8b8961ef413ac0110f227e3814b034a96a02bf2ee77',
+    '27766be8a762bc3983c600ad14bcb2827b44e5443d0c5721b266bb953c9316c9',
+    'e7997019fd0301a378e1301ea5a63b3de762c85786b0a0406f83fff1286e7e8a',
+    '373db9625679cc9d6edeebc0514d37cd80cf33ab7b967b4554664a46f1a0dc98',
     '76778aa5ef80716b06cfcb4110a694e88f052ac04e31894b9c0bfe6867882abe',
     'edb3cdb39ac3c14052832f10f7aec1b7337791f8af6f0287b44a552aaf22e05c',
     '3475616327cffcd0e77a40112cd8dae0c6b2330e9996e8252a8e045461bb1a46',
@@ -190,16 +268,24 @@
     const key=await crypto.subtle.deriveKey({name:'PBKDF2',salt:decode(p.salt),iterations:p.iterations,hash:'SHA-256'},material,{name:'AES-GCM',length:256},false,['decrypt']);
     const bytes=await crypto.subtle.decrypt({name:'AES-GCM',iv:decode(p.iv)},key,decode(p.ciphertext));
     const data=JSON.parse(new TextDecoder().decode(bytes));
-    if(!Array.isArray(data)||!data.every(x=>x&&typeof x.title==='string'&&typeof x.url==='string'))throw Error('Invalid decrypted catalogue.');
-    return data;
+    if(Array.isArray(data)&&data.every(x=>x&&typeof x.title==='string'&&typeof x.url==='string'))return data;
+    if(data&&data.version===1&&Array.isArray(data.rows)){
+      const rows=data.rows.map(r=>Array.isArray(r)?{id:r[0],title:r[1],url:r[2],level:r[3],kind:r[4]}:r);
+      if(!rows.every(x=>x&&typeof x.id==='string'&&typeof x.title==='string'&&typeof x.url==='string'&&typeof x.level==='string'&&typeof x.kind==='string'))throw Error('Invalid encrypted catalogue supplement.');
+      return {version:1,rows};
+    }
+    throw Error('Invalid decrypted catalogue.');
   }
   async function unlock(password){
     const base=await decryptCatalogue(await payload(),password);
     const response=await fetch('catalogue-supplement.json',{cache:'no-store'});
     if(!response.ok)throw Error('Encrypted catalogue unavailable. Contact the portal administrator.');
     const extra=await decryptCatalogue(await response.json(),password);
-    const merged=new Map(base.map(row=>[row.id,row]));
-    for(const row of extra)merged.set(row.id,row);
+    const additions=Array.isArray(extra)?extra:extra.rows;
+    if(!Array.isArray(additions))throw Error('Invalid encrypted catalogue supplement.');
+    const managed=row=>['A2','B1','B2','C1','C2'].includes(String(row.level||'').toUpperCase())&&/(compact|complete|trainer|ready\s+for\s+c2)/i.test(String(row.title||''));
+    const merged=new Map(base.filter(row=>!managed(row)).map(row=>[String(row.id),row]));
+    for(const row of additions)merged.set(String(row.id),row);
     return keepVerifiedOnly([...merged.values()]);
   }
   form.addEventListener('submit',async e=>{
