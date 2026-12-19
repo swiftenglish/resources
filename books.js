@@ -124,7 +124,43 @@ async function lookupBookCovers(g,title,isbn,fetcher=fetch){
  finally{clearTimeout(timer)}
  return {items:[...new Map(candidates.map(x=>[x.image,x])).values()].slice(0,16),error};
 }
-(function mountBooks(){
+
+function sharedCoverValue(value){
+ if(value===null)return true;
+ if(typeof value!=="string"||value.length>500000)return false;
+ if(/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/i.test(value))return true;
+ if(/^covers\/[A-Za-z0-9][A-Za-z0-9._-]*\.(?:jpg|jpeg|png|webp)$/i.test(value))return true;
+ if(!/^https:\/\/[^\s\\<>"']+$/i.test(value))return false;
+ try{const u=new URL(value);return !u.username&&!u.password&&!/(^|\.)(?:drive\.google\.com|docs\.google\.com|books\.google\.com|googleapis\.com|googleusercontent\.com)$/i.test(u.hostname)}catch{return false}
+}
+function validCoverKey(key){return /^[ABC][12]\|(Compact|Complete|Trainer|Ready for C2)\|(schools|standard)\|[123]?\|[A-Za-z0-9 ]{1,40}$/.test(key)}
+function parseSharedCovers(data){
+ if(!data||data.version!==1||!data.covers||typeof data.covers!=="object"||Array.isArray(data.covers))throw Error("Invalid shared cover catalogue.");
+ const entries=Object.entries(data.covers);
+ if(entries.length>500||entries.some(([key,value])=>!validCoverKey(key)||!sharedCoverValue(value)))throw Error("Invalid shared cover assignment.");
+ return Object.fromEntries(entries);
+}
+function mergeCoverDrafts(published,drafts){
+ const next={...published},conflicts=[];
+ for(const [key,draft] of Object.entries(drafts)){
+  if(!validCoverKey(key)||!draft||!sharedCoverValue(draft.value)||!sharedCoverValue(draft.base))continue;
+  const current=Object.hasOwn(published,key)?published[key]:null;
+  if(current!==draft.base&&current!==draft.value){conflicts.push(key);continue}
+  next[key]=draft.value;
+ }
+ return {next,conflicts};
+}
+async function fetchSharedCovers(fetcher=fetch){
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),8000);
+ try{
+  const r=await fetcher("covers.json",{cache:"no-store",signal:controller.signal});
+  if(!r.ok)throw Error("Shared cover catalogue unavailable.");
+  const raw=await r.text();if(raw.length>1000000)throw Error("Cover catalogue too large.");
+  return parseSharedCovers(JSON.parse(raw));
+ }finally{clearTimeout(timer)}
+}
+
+(async function mountBooks(){
  "use strict";
  const levels={A2:"Key",B1:"Preliminary",B2:"First",C1:"Advanced",C2:"Proficiency"},groups=groupCatalogue(window.SWIFT_CATALOGUE||[]);
  const roles={book:"Student's book",answers:"Answers",audio:"Audio",collection:"Collections",extras:"Other materials"};
@@ -141,10 +177,29 @@ async function lookupBookCovers(g,title,isbn,fetcher=fetch){
  const button=(label,cls,handler)=>{const b=node("button",cls,label);b.type="button";b.addEventListener("click",handler);return b};
  const link=(title,url)=>{const a=node("a","drive-link",title);a.href=url;a.target="_blank";a.rel="noopener noreferrer";return a};
  const safeCover=x=>typeof x==="string"&&x.length<650000&&(/^https:\/\/[^ ]+$/i.test(x)||/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/i.test(x));
- const coverFor=g=>{
-  for(const r of g.records){const sources=[old.coverOverrides?.[r.id],r.coverImage,...(BOOK_COVER_SOURCES[r.title]||[])];for(const x of sources)if(safeCover(x))return x}
-  return "";
+ const draftKey="swift.books.cover-drafts.v1";
+ let published={},centralReady=false;
+ const storedDrafts=read(draftKey,{});
+ let drafts=storedDrafts&&typeof storedDrafts==="object"&&!Array.isArray(storedDrafts)?Object.fromEntries(Object.entries(storedDrafts).filter(([k,d])=>validCoverKey(k)&&d&&sharedCoverValue(d.base)&&sharedCoverValue(d.value))):{};
+ function reconcileDrafts(){
+  const next=Object.fromEntries(Object.entries(drafts).filter(([k,d])=>!Object.hasOwn(published,k)||published[k]!==d.value));
+  if(setStorage(draftKey,next))drafts=next;
+ }
+ async function refreshPublished(){try{published=await fetchSharedCovers();centralReady=true;reconcileDrafts();return true}catch{centralReady=false;return false}}
+ await refreshPublished();
+ const defaultCover=g=>{
+  for(const r of g.records){const sources=[r.coverImage,...(BOOK_COVER_SOURCES[r.title]||[])];for(const x of sources)if(sharedCoverValue(x)&&x)return x}
+  return knownCoverCandidates(g).map(c=>c.image).find(x=>sharedCoverValue(x)&&x)||"";
  };
+ const coverFor=g=>Object.hasOwn(published,g.key)&&published[g.key]!==null?published[g.key]:defaultCover(g);
+ const legacyCover=g=>g.ids.map(id=>old.coverOverrides?.[id]).find(x=>x&&sharedCoverValue(x))||"";
+ function stageDraft(g,value){
+  if(!centralReady||!sharedCoverValue(value))return false;
+  const base=Object.hasOwn(drafts,g.key)?drafts[g.key].base:(published[g.key]??null);
+  const next={...drafts,[g.key]:{value,base}};
+  if(!setStorage(draftKey,next))return false;
+  drafts=next;return true;
+ }
  const updateNav=()=>{
   document.querySelectorAll("[data-level]").forEach(b=>b.setAttribute("aria-pressed",String(!favourites&&b.dataset.level===level)));
   $("saved-nav").setAttribute("aria-pressed",String(favourites));
@@ -210,19 +265,17 @@ async function lookupBookCovers(g,title,isbn,fetcher=fetch){
   $("library").hidden=true;$("workspace-detail").hidden=false;
   const panel=$("workspace-detail");panel.replaceChildren();
   const top=node("div","detail-top"),back=button("Back to books","secondary",showLibrary),title=node("div","detail-title");
-  title.append(node("h1","","Administration"),node("p","muted","Manage book covers and local library settings."));
+  title.append(node("h1","","Administration"),node("p","muted","Manage shared book covers and prepare changes for publication."));
   top.append(back,title);panel.append(top);
-  const knownIds=new Set(groups.flatMap(g=>g.ids));
-  const overrides=()=>old.coverOverrides&&typeof old.coverOverrides==="object"&&!Array.isArray(old.coverOverrides)?old.coverOverrides:{};
   const coverCount=groups.filter(g=>!!coverFor(g)).length;
-  const customCount=Object.keys(overrides()).filter(id=>knownIds.has(id)&&safeCover(overrides()[id])).length;
+  const customCount=groups.filter(g=>!!published[g.key]).length;
   const totalResources=groups.reduce((n,g)=>n+g.items.length,0);
   const stats=node("div","admin-stats");
   const addStat=(label,value)=>{const card=node("div","admin-stat");card.append(node("span","admin-stat-label",label),node("strong","admin-stat-value",String(value)));stats.append(card)};
-  addStat("Book groups",groups.length);addStat("Indexed resources",totalResources);addStat("Books with covers",coverCount);addStat("Custom cover assignments",customCount);
+  addStat("Book groups",groups.length);addStat("Indexed resources",totalResources);addStat("Books with covers",coverCount);addStat("Published cover assignments",customCount);
   panel.append(stats);
   const editor=node("section","admin-panel");
-  editor.append(node("h2","","Book cover management"),node("p","muted","Search for a book cover, paste an image URL or upload a JPG, PNG or WebP. Changes are saved in this browser."));
+  editor.append(node("h2","","Book cover management"),node("p","muted","Search, paste a public image URL or upload a JPG, PNG or WebP. Save a draft, then publish it to the shared GitHub catalogue."));
   const select=node("select","admin-input");select.setAttribute("aria-label","Select a book");
   groups.forEach(g=>{const opt=node("option","",g.level+" · "+g.name+" · "+g.edition);opt.value=g.key;select.append(opt)});
   select.value=coverSelection;
@@ -232,15 +285,16 @@ async function lookupBookCovers(g,title,isbn,fetcher=fetch){
   const urlInput=node("input","admin-input");urlInput.type="url";urlInput.placeholder="https://… image address";urlInput.autocomplete="off";
   const fileInput=node("input","admin-file");fileInput.type="file";fileInput.accept="image/jpeg,image/png,image/webp";fileInput.hidden=true;
   const chooseFile=button("Upload image","secondary",()=>fileInput.click());
-  const save=button("Save cover","small-button",saveCover);
-  const reset=button("Reset to catalogue cover","small-button",resetCover);
-  const exportButton=button("Export cover assignments","small-button",exportCovers);
-  const importButton=button("Import cover assignments","small-button",()=>importInput.click());
+  const discard=button("Discard draft","small-button",()=>{const g=selected();if(!g)return;const next={...drafts};delete next[g.key];if(setStorage(draftKey,next)){drafts=next;refreshEditor();status.textContent="Draft discarded."}else status.textContent="Could not discard draft.";});
+  const save=button("Save draft","small-button",saveCover);
+  const reset=button("Reset cover (draft)","small-button",resetCover);
+  const exportButton=button("Download publish file","small-button",exportCovers);
+  const importButton=button("Import old cover backup","small-button",()=>importInput.click());
   const importInput=node("input","admin-file");importInput.type="file";importInput.accept=".json,application/json";importInput.hidden=true;
-  const actions=node("div","admin-actions");actions.append(chooseFile,save,reset,exportButton,importButton);
+  const actions=node("div","admin-actions");actions.append(chooseFile,save,reset,discard,importButton);
 
   const searchPanel=node("section","admin-cover-search");
-  searchPanel.append(node("h3","","Find book covers"),node("p","muted","Search Open Library by title or ISBN. Review the image and edition before saving a cover to this browser."));
+  searchPanel.append(node("h3","","Find book covers"),node("p","muted","Search Open Library by title or ISBN. Review the image and edition before saving a draft."));
   const searchTitle=node("input","admin-input");searchTitle.type="search";searchTitle.placeholder="Book title";searchTitle.autocomplete="off";
   const searchISBN=node("input","admin-input");searchISBN.type="text";searchISBN.placeholder="ISBN-10 or ISBN-13 (optional)";searchISBN.autocomplete="off";
   const searchButton=button("Find covers","secondary",runCoverSearch);
@@ -260,7 +314,7 @@ async function lookupBookCovers(g,title,isbn,fetcher=fetch){
      if(!safeCover(c.image))continue;
      const card=node("article","cover-result");
      const img=node("img","cover-result-img");img.alt=c.title;img.loading="lazy";img.referrerPolicy="no-referrer";
-     const use=button("Save this cover","small-button",()=>{
+     const use=button("Use this cover (draft)","small-button",()=>{
       if(serial!==searchSerial||selected()?.key!==g.key)return;
       pendingCoverData="";urlInput.value=c.image;refreshPreview(c.image);
       saveCover();
@@ -279,12 +333,44 @@ async function lookupBookCovers(g,title,isbn,fetcher=fetch){
 
   editor.append(field("Book / edition",select),preview,field("Cover image URL",urlInput),fileInput,importInput,actions,status,searchPanel);
   panel.append(editor);
+  const publication=node("section","admin-panel");
+  publication.append(node("h2","","Publish covers to GitHub"),node("p","muted","Teachers see published covers only. Drafts are local until an authorised GitHub user commits the generated covers.json file. Use only public cover images you are permitted to share; never include private Drive links or credentials."));
+  const pubStatus=node("p","admin-status");pubStatus.setAttribute("role","status");
+  const payloadBox=node("textarea","admin-input");payloadBox.readOnly=true;payloadBox.rows=5;payloadBox.hidden=true;payloadBox.setAttribute("aria-label","Generated shared cover catalogue");
+  const prepare=button("Prepare publish file","secondary",preparePublication);
+  const copy=button("Copy JSON","small-button",async()=>{try{await navigator.clipboard.writeText(payloadBox.value);pubStatus.textContent="Copied. Open GitHub, replace the file contents and commit."}catch{payloadBox.focus();payloadBox.select();pubStatus.textContent="Select and copy the JSON manually."}});copy.disabled=true;
+  const edit=node("a","secondary","Open GitHub editor");edit.href="https://github.com/swiftenglish/resources/edit/main/covers.json";edit.target="_blank";edit.rel="noopener noreferrer";edit.hidden=true;
+  const refresh=button("Check published covers","small-button",async()=>{if(await refreshPublished()){showAdmin()}else{pubStatus.textContent="Unable to reload the shared catalogue. Drafts are retained."}});
+  const migrate=button("Recover existing local covers","small-button",()=>{
+   if(!centralReady){pubStatus.textContent="Shared catalogue unavailable. Try Check published covers.";return}
+   let count=0;for(const g of groups){const value=legacyCover(g);if(value&&!Object.hasOwn(published,g.key)&&!Object.hasOwn(drafts,g.key)&&stageDraft(g,value))count++}
+   refreshEditor();pubStatus.textContent=count?count+" existing cover assignments recovered as drafts.":"No unpublished local cover assignments to recover.";
+  });
+  const pubActions=node("div","admin-actions");pubActions.append(prepare,copy,exportButton,edit,refresh,migrate);
+  publication.append(pubActions,pubStatus,payloadBox);panel.append(publication);
+  function updatePublishStatus(){
+   payloadBox.hidden=true;payloadBox.value="";copy.disabled=true;edit.hidden=true;exportButton.disabled=true;
+   prepare.disabled=!centralReady||!Object.keys(drafts).length;
+   pubStatus.textContent=centralReady?Object.keys(drafts).length+" unpublished cover drafts.":"Shared catalogue unavailable. Editing and publishing are disabled until it can be loaded.";
+  }
+  async function preparePublication(){
+   prepare.disabled=true;
+   if(!await refreshPublished()){updatePublishStatus();return}
+   if(!Object.keys(drafts).length){refreshEditor();return}
+   const {next,conflicts}=mergeCoverDrafts(published,drafts);
+   if(conflicts.length){updatePublishStatus();pubStatus.textContent="Another published change conflicts with your draft: "+conflicts.map(k=>groups.find(g=>g.key===k)?.name||k).join(", ")+". Discard/recreate those drafts before publishing.";return}
+   const json=JSON.stringify({version:1,covers:Object.fromEntries(Object.entries(next).sort(([a],[b])=>a.localeCompare(b)))},null,2)+"\n";
+   if(json.length>900000){updatePublishStatus();pubStatus.textContent="Catalogue too large. Use public image URLs or upload image files to the repository covers/ directory instead.";return}
+   payloadBox.value=json;payloadBox.hidden=false;copy.disabled=false;edit.hidden=false;exportButton.disabled=false;
+   pubStatus.textContent="Ready. Copy the JSON, open the GitHub editor, replace covers.json and commit to main. Check that nobody else changed the file before committing. Then return here and check published covers.";
+   prepare.disabled=false;
+  }
   const catalogue=node("section","admin-panel");
   catalogue.append(node("h2","","Catalogue and access"),node("p","muted","The encrypted catalogue is read-only in this interface. Adding or removing Drive resources, changing ownership, or updating answer-key access requires an authorised catalogue update. Google Drive permissions remain the access control for the underlying files."));
   const legacy=node("a","secondary","Previous library & lesson planner");legacy.href="legacy.html";catalogue.append(legacy);panel.append(catalogue);
   let pendingCoverData="";
   function selected(){return groups.find(g=>g.key===select.value)||groups[0]}
-  function currentOverride(g){return g?.ids.map(id=>overrides()[id]).find(safeCover)||""}
+  function currentOverride(g){return Object.hasOwn(drafts,g.key)?(drafts[g.key].value||""):(published[g.key]||"")}
   function refreshPreview(src){
    preview.replaceChildren();
    if(src){const img=node("img","admin-cover-image");img.alt="Selected book cover preview";img.loading="lazy";img.src=src;img.addEventListener("error",()=>{preview.replaceChildren(node("span","muted","The selected image could not be loaded."))});preview.append(img)}
@@ -292,52 +378,42 @@ async function lookupBookCovers(g,title,isbn,fetcher=fetch){
   }
   function refreshEditor(){
    const g=selected();if(!g)return;
-   const src=coverFor(g),custom=currentOverride(g);
+   const custom=currentOverride(g),src=Object.hasOwn(drafts,g.key)?(custom||defaultCover(g)):coverFor(g);
    refreshPreview(src);urlInput.value=custom.startsWith("https://")?custom:"";
    pendingCoverData="";fileInput.value="";
    searchSerial++;searchButton.disabled=false;searchTitle.value=coverSearchTitle(g);searchISBN.value="";results.replaceChildren();searchStatus.textContent="";
-   status.textContent=custom?"Custom cover assigned in this browser.":src?"Using the catalogue cover.":"No cover assigned yet.";
-  }
-  function persistOverrides(next){
-   const previous=old.coverOverrides;
-   old.coverOverrides=next;
-   if(!setStorage("swift.teacher.workspace.v3",old)){old.coverOverrides=previous;status.textContent="Unable to save. Check available browser storage.";return false}
-   status.textContent="Saved in this browser. Export the assignments to transfer them to the private catalogue.";
-   return true;
+   status.textContent=Object.hasOwn(drafts,g.key)?"Unpublished draft.":published[g.key]?"Published shared cover.":src?"Using the catalogue reference.":"No cover assigned yet.";
+   save.disabled=!centralReady;reset.disabled=!centralReady;discard.disabled=!Object.hasOwn(drafts,g.key);updatePublishStatus();
   }
   function saveCover(){
    const g=selected();if(!g)return;
    const value=urlInput.value.trim()||pendingCoverData;
-   if(!safeCover(value)){status.textContent="Enter a valid HTTPS image URL or upload an image first.";return}
-   const next={...overrides()};g.ids.forEach(id=>{next[id]=value});
-   if(persistOverrides(next)){refreshEditor();status.textContent="Cover saved in this browser. Export the assignments to share them with the catalogue."}
+   if(!value||!sharedCoverValue(value)){status.textContent="Enter a public HTTPS image URL or upload a permitted image.";return}
+   if(!stageDraft(g,value)){status.textContent="Could not save draft. Check shared catalogue availability and browser storage.";return}
+   refreshEditor();status.textContent="Draft saved. Prepare and publish the file to make it visible to every teacher.";
   }
   function resetCover(){
    const g=selected();if(!g)return;
-   const next={...overrides()};g.ids.forEach(id=>delete next[id]);
-   if(persistOverrides(next)){refreshEditor();status.textContent="Custom cover removed. The catalogue cover will be used instead."}
-  }
-  function downloadJson(name,data){
-   const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"}),href=URL.createObjectURL(blob),a=node("a","");
-   a.href=href;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(href),2000);
+   if(!stageDraft(g,null)){status.textContent="Could not save reset draft.";return}
+   refreshEditor();status.textContent="Reset staged. Publish to restore the default cover for everyone.";
   }
   function exportCovers(){
-   const covers=Object.fromEntries(Object.entries(overrides()).filter(([id,url])=>knownIds.has(id)&&safeCover(url)));
-   if(!Object.keys(covers).length){status.textContent="There are no custom cover assignments to export.";return}
-   downloadJson("swift-books-cover-assignments.json",{version:1,covers});
-   status.textContent="Cover assignments exported. Keep this file private until the catalogue is updated.";
+   if(!payloadBox.value)return;
+   const blob=new Blob([payloadBox.value],{type:"application/json"}),href=URL.createObjectURL(blob),a=node("a","");
+   a.href=href;a.download="covers.json";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(href),2000);
   }
   function importCovers(file){
    if(!file)return;if(file.size>8*1024*1024){status.textContent="The import file must be smaller than 8 MB.";return}
+   if(!centralReady){status.textContent="Shared catalogue unavailable.";return}
    const reader=new FileReader();
    reader.onload=()=>{
     try{
      const data=JSON.parse(reader.result);
      if(data.version!==1||!data.covers||typeof data.covers!=="object"||Array.isArray(data.covers))throw Error("Invalid file");
-     const incoming=Object.fromEntries(Object.entries(data.covers).filter(([id,url])=>knownIds.has(id)&&safeCover(url)));
-     if(!Object.keys(incoming).length){status.textContent="No matching cover assignments were found.";return}
-     if(persistOverrides({...overrides(),...incoming})){refreshEditor();status.textContent=Object.keys(incoming).length+" cover assignments imported into this browser."}
-    }catch{status.textContent="Could not read this cover assignment file."}
+     let count=0;
+     for(const g of groups){const value=g.ids.map(id=>data.covers[id]).find(x=>x&&sharedCoverValue(x));if(value&&stageDraft(g,value))count++}
+     refreshEditor();status.textContent=count+" cover assignments imported as drafts. Publish to share them.";
+    }catch{status.textContent="Could not read the previous cover backup."}
     importInput.value="";
    };
    reader.readAsText(file);
@@ -353,8 +429,8 @@ async function lookupBookCovers(g,title,isbn,fetcher=fetch){
     canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));
     const ctx=canvas.getContext("2d");ctx.fillStyle="#fff";ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(img,0,0,canvas.width,canvas.height);
     let value=canvas.toDataURL("image/jpeg",.78);if(value.length>500000)value=canvas.toDataURL("image/jpeg",.58);
-    if(!safeCover(value)){status.textContent="Image is too large after compression. Try a smaller image.";return}
-    pendingCoverData=value;urlInput.value="";refreshPreview(value);status.textContent="Image ready. Select Save cover to keep it.";
+    if(!sharedCoverValue(value)){status.textContent="Image is too large after compression. Try a smaller image.";return}
+    pendingCoverData=value;urlInput.value="";refreshPreview(value);status.textContent="Image ready. Select Save draft to keep it.";
    };
    img.onerror=()=>{URL.revokeObjectURL(objectUrl);status.textContent="Could not read that image."};
    img.src=objectUrl;
