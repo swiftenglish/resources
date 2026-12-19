@@ -1,4 +1,26 @@
 {
   "version": 1,
-  "covers": {}
+  "covers": {
+    "A2|Compact|schools||Revised exam": "https://assets.cambridge.org/97811083/48744/large_cover/9781108348744i.jpg",
+    "A2|Complete|schools||Revised exam": "https://assets.cambridge.org/97811085/39333/large_cover/9781108539333i.jpg",
+    "A2|Trainer|schools|1|unspecified": "https://assets.cambridge.org/97810092/11529/large_cover/9781009211529i.jpg",
+    "A2|Trainer|schools|2|unspecified": "https://assets.cambridge.org/97811089/02663/large_cover/9781108902663i.jpg",
+    "B1|Compact|schools||Revised exam": "https://www.cambridgebookshop.co.uk/cdn/shop/products/9781108616195_1445x.jpg?v=1664351594",
+    "B1|Complete|schools||Revised exam": "https://assets.cambridge.org/97811085/39050/large_cover/9781108539050i.jpg",
+    "B1|Complete|standard||Revised exam": "https://assets.cambridge.org/97811085/25213/large_cover/9781108525213i.jpg",
+    "B1|Trainer|schools|1|2": "https://assets.cambridge.org/97810092/11611/large_cover/9781009211611i.jpg",
+    "B1|Trainer|schools|2|unspecified": "https://assets.cambridge.org/97811089/02564/large_cover/9781108902564i.jpg",
+    "B2|Compact|standard||3": "https://assets.cambridge.org/97811089/21879/large_cover/9781108921879i.jpg",
+    "B2|Complete|schools||2": "https://assets.cambridge.org/97811086/47335/large_cover/9781108647335i.jpg",
+    "B2|Trainer|schools|2|unspecified": "https://assets.cambridge.org/97810092/12175/large_cover/9781009212175i.jpg",
+    "B2|Trainer|schools|3|unspecified": "https://assets.cambridge.org/97810094/16436/large_cover/9781009416436i.jpg",
+    "B2|Trainer|standard|1|2": "https://assets.cambridge.org/97811074/70187/large_cover/9781107470187i.jpg",
+    "B2|Trainer|standard|2|unspecified": "https://assets.cambridge.org/97810092/12359/large_cover/9781009212359i.jpg",
+    "B2|Trainer|standard|3|unspecified": "https://assets.cambridge.org/97810098/13686/large_cover/9781009813686i.jpg",
+    "C1|Compact|standard||2": "https://assets.cambridge.org/97810093/94901/large_cover/9781009394901i.jpg",
+    "C1|Complete|standard||3": "https://assets.cambridge.org/97810091/62333/large_cover/9781009162333i.jpg",
+    "C1|Trainer|standard|1|unspecified": "https://assets.cambridge.org/97811074/70279/large_cover/9781107470279i.jpg",
+    "C1|Trainer|standard|2|unspecified": "https://assets.cambridge.org/97810092/13813/large_cover/9781009213813i.jpg",
+    "C2|Ready for C2|standard||2024": "https://api.macmillanenglish.com/imgproxy/rt%3Afit/w%3A360/h%3A360/g%3Ano/el%3A0/f%3Awebp/aHR0cHM6Ly93d3cubWFjbWlsbGFuZW5nbGlzaC5jb20vYXBpL2ZpbGVhZG1pbi9fcHJvY2Vzc2VkXy80LzgvY3NtXzk3ODEwMzUxMjAyMTVfUkZfU0Jfd2l0aG91dF9LZXlfQzJfQ292ZXJfMzZlM2NjZmZkNC5qcGc"
+  }
 }
