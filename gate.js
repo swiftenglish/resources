@@ -301,7 +301,7 @@
       window.SWIFT_CATALOGUE=await unlock(input.value);
       input.value='';
       const app=document.createElement('script');
-      app.src=document.documentElement.dataset.startView==='books'?'books.js?v=20261219-catalogue':'app.js?v=20261219-catalogue';
+      app.src=document.documentElement.dataset.startView==='books'?'books.js?v=20261220-admin':'app.js?v=20261219-catalogue';
       app.onerror=()=>{message.textContent='Unable to load portal. Reload the page.';};
       app.onload=()=>{
         document.documentElement.classList.remove('swift-locked');screen.remove();
