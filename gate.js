@@ -1,4 +1,4 @@
-/** Password-unlock client for encrypted Swift English resource catalogue. */
+/** PIN-unlock client for encrypted Swift English resource catalogue. */
 (() => {
   'use strict';
   document.documentElement.classList.add('swift-locked');
@@ -14,6 +14,10 @@
     '#swift-gate input{box-sizing:border-box;width:100%;padding:13px;border:1px solid #b7c4ba;border-radius:3px;background:#fff;font:inherit}',
     '#swift-gate input:focus{outline:2px solid #8da99c;outline-offset:2px}',
     '#swift-gate button{width:100%;margin-top:13px;border:0;border-radius:3px;padding:13px;background:#31594e;color:white;font-weight:600;font-size:13px;cursor:pointer}',
+    '#swift-gate .pin-pad{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:16px}',
+    '#swift-gate .pin-pad button{margin:0;padding:14px 8px;background:#edf2f6;color:#172e4a;border:1px solid #d5dfe8;border-radius:8px;font-size:20px;line-height:1.2;font-family:Montserrat,system-ui,sans-serif}',
+    '#swift-gate .pin-pad button:focus-visible{outline:3px solid #285a91;outline-offset:2px}',
+    '#swift-gate input{text-align:center;font-size:26px;letter-spacing:12px}',
     '#swift-gate button:disabled{opacity:.6;cursor:wait}',
     '#swift-gate small{font-size:11px;color:#7b8a80;display:block;line-height:1.65;margin-top:17px}',
     '#swift-gate .message{min-height:20px;margin-top:10px;color:#a0412b;font-size:13px}',
@@ -23,17 +27,36 @@
   const screen=document.createElement('section');
   screen.id='swift-gate';
   screen.setAttribute('role','dialog');screen.setAttribute('aria-modal','true');
-  screen.setAttribute('aria-label','Staff password');
+  screen.setAttribute('aria-label','Staff PIN');
   screen.innerHTML='<div class="panel"><img src="logo.png" alt="Swift English School">'
-    +'<h1>'+(document.documentElement.dataset.startView==='books'?'Swift Books':'Teacher library')+'</h1><p>Enter the staff password to access your teaching resources.</p>'
-    +'<form id="swift-unlock"><label for="swift-password">Staff password</label>'
-    +'<input id="swift-password" type="password" autocomplete="current-password" required autofocus>'
-    +'<button type="submit">Open the library</button><div class="message" role="status" aria-live="polite" id="swift-message"></div></form>'
+    +'<h1>'+(document.documentElement.dataset.startView==='books'?'Swift Books':'Teacher library')+'</h1><p>Enter your four-digit staff PIN.</p>'
+    +'<form id="swift-unlock"><label for="swift-password">Staff PIN</label>'
+    +'<input id="swift-password" type="password" autocomplete="off" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required autofocus>'
+    +'<div class="pin-pad" id="swift-pin-pad" aria-label="Numeric keypad"></div><button type="submit">Unlock</button><div class="message" role="status" aria-live="polite" id="swift-message"></div></form>'
     +'<small>Teaching materials remain in Google Drive. Original permissions still apply.</small></div>';
   document.body.appendChild(screen);
   const input=document.getElementById('swift-password');
   const form=document.getElementById('swift-unlock');
   const message=document.getElementById('swift-message');
+  const submitButton=form.querySelector('button[type="submit"]');
+  const pad=document.getElementById('swift-pin-pad');
+  const pinValid=value=>/^[0-9]{4}$/.test(value);
+  let busy=false;
+  function autoUnlock(){
+    input.value=input.value.replace(/[^0-9]/g,'').slice(0,4);
+    if(pinValid(input.value)&&!busy)form.requestSubmit(submitButton);
+  }
+  for(const digit of ['1','2','3','4','5','6','7','8','9','Clear','0','Delete']){
+    const b=document.createElement('button');b.type='button';b.textContent=digit;
+    if(digit==='Delete')b.setAttribute('aria-label','Delete last digit');
+    b.addEventListener('click',()=>{
+      if(busy)return;
+      input.value=digit==='Clear'?'':digit==='Delete'?input.value.slice(0,-1):(input.value+digit).slice(0,4);
+      message.textContent='';autoUnlock();
+    });
+    pad.appendChild(b);
+  }
+  input.addEventListener('input',autoUnlock);
   input.focus();
   const decode=b64=>Uint8Array.from(atob(b64),char=>char.charCodeAt(0));
   let payloadPromise;
@@ -171,13 +194,16 @@
   }
   form.addEventListener('submit',async e=>{
     e.preventDefault();
-    const button=form.querySelector('button');button.disabled=true;message.textContent='Checking password…';
+    if(busy||!pinValid(input.value))return;
+    busy=true;const button=submitButton;
+    button.disabled=true;input.disabled=true;pad.querySelectorAll('button').forEach(b=>b.disabled=true);
+    message.textContent='Checking PIN…';
     try{
       window.SWIFT_CATALOGUE=await unlock(input.value);
       input.value='';
       const app=document.createElement('script');
       app.src=document.documentElement.dataset.startView==='books'?'books.js':'app.js';
-      app.onerror=()=>{message.textContent='Unable to load portal. Reload the page.';button.disabled=false;};
+      app.onerror=()=>{message.textContent='Unable to load portal. Reload the page.';};
       app.onload=()=>{
         document.documentElement.classList.remove('swift-locked');screen.remove();
         const actions=document.querySelector('.topbar-actions');
@@ -190,8 +216,8 @@
       document.body.appendChild(app);
     }catch(error){
       message.textContent=/Encrypted catalogue|HTTPS|Invalid encrypted|Invalid decrypted|No verified teacher-owned/.test(error.message)
-        ? error.message : 'Incorrect password. Please try again.';
-      input.select();button.disabled=false;
+        ? error.message : 'Incorrect PIN. Please try again.';
+      busy=false;input.value='';input.disabled=false;button.disabled=false;pad.querySelectorAll('button').forEach(b=>b.disabled=false);input.focus();
     }
   });
 })();
