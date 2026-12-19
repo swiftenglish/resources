@@ -1,0 +1,172 @@
+/* Swift Books: consumes only the verified, unlocked catalogue. */
+function safeDrive(value){
+ if(typeof value!=="string"||/[\s\\<>"']/u.test(value))return "";
+ return /^https:\/\/(?:drive\.google\.com|docs\.google\.com)\/(?:drive\/folders|file\/d|document\/d|spreadsheets\/d|presentation\/d)\/[A-Za-z0-9_-]+(?:\/[^?#]*)?(?:\?[^#]*)?(?:#.*)?$/u.test(value)?value:"";
+}
+
+function previewUrl(value){
+ const url=safeDrive(value);if(!url)return "";const m=url.match(/^https:\/\/drive\.google\.com\/file\/d\/([A-Za-z0-9_-]+)(?:[/?#]|$)/);if(!m)return "";const key=url.match(/[?&]resourcekey=([A-Za-z0-9_-]+)(?:[&#]|$)/);return "https://drive.google.com/file/d/"+m[1]+"/preview"+(key?"?resourcekey="+key[1]:"");
+}
+
+function bookIdentity(row){
+ const title=String(row.title||""),level=String(row.level||"").toUpperCase().match(/^[ABC][12]/)?.[0];
+ if(!["A2","B1","B2","C1","C2"].includes(level))return null;
+ const series=/ready\s+for\s+c2/i.test(title)?"Ready for C2":/\bcompact\b/i.test(title)?"Compact":/\bcomplete\b/i.test(title)?"Complete":/\btrainer\b/i.test(title)?"Trainer":"";
+ if(!series)return null;
+ const schools=/\bschools\b|\bfS\b/i.test(title)||/FS$/i.test(String(row.level));
+ const n=series==="Trainer"?(title.match(/\btrainer\s*(?:for\s+schools\s*|schools\s*)?([123])\b/i)?.[1]||(/orange book/i.test(title)&&level==="C1"?"1":"")):"";
+ const ed=title.match(/\b([1-9])\s*(?:st|nd|rd|th)\s*(?:ed(?:ition)?\.?)?/i)?.[1]||title.match(/\b([1-9])\s*ed(?:ition)?\b/i)?.[1]||"";
+ const spec=/2015\s*spec/i.test(title)?"2015 specification":/revised exam/i.test(title)?"Revised exam":"";
+ const edition=ed?["","1st","2nd","3rd","4th","5th","6th","7th","8th","9th"][Number(ed)]+" edition":spec;
+ const exam={A2:"Key",B1:"Preliminary",B2:"First",C1:"Advanced",C2:"Proficiency"}[level];
+ const name=series==="Ready for C2"?series:series==="Trainer"?exam+(schools?" for Schools":"")+" Trainer"+(n?" "+n:""):series+" "+exam+(schools?" for Schools":"");
+ return {key:[level,series,schools?"schools":"standard",n,ed||spec||"unspecified"].join("|"),level,series,name,edition:edition||"Edition not specified"};
+}
+
+function resourceRole(row){
+ const title=String(row.title||""),kind=String(row.kind||""),category=String(row.category||""),type=String(row.mime_type||row.mimeType||"");
+ if(/audio scripts?|transcripts?|tapescripts?/i.test(title+" "+kind))return "extras";
+ if(/answer key|answer book|with answers|teacher.?s? book|teacher key/i.test(title+" "+kind)&&!/without answers|w\/out answers|w_out answers/i.test(title))return "answers";
+ if(/workbook|work book|\(WB\)/i.test(title)&&!(/audio/i.test(title+" "+kind)))return "extras";
+ if(/audio|listening/i.test(category)||/\baudio\b|\btrack\b|\.mp3\b/i.test(title+" "+kind)||type.startsWith("audio/"))return "audio";
+ if(/folder/i.test(row.format||"")||/\/drive\/folders\//.test(row.url||"")||/collection|bundle|tests/i.test(kind))return "collection";
+ if(/book|trainer/i.test(kind)||/student.?s? book|\(SB\)|\.pdf\b/i.test(title))return "book";
+ return "extras";
+}
+
+function groupCatalogue(rows){
+ const groups=new Map();
+ for(const row of Array.isArray(rows)?rows:[]){
+  const identity=bookIdentity(row);if(!identity||!safeDrive(row.url))continue;
+  if(!groups.has(identity.key))groups.set(identity.key,{...identity,items:[],ids:[],records:[]});
+  const g=groups.get(identity.key);g.records.push(row);if(row.id)g.ids.push(String(row.id));
+  const add=(r,parent)=>{const url=safeDrive(r.url);if(!url)return;const role=resourceRole(r);if(g.items.some(x=>x.url===url))return;g.items.push({title:String(r.title||parent.title),url,role,format:String(r.format||""),kind:String(r.kind||""),sourceId:String(parent.id||"")})};
+  add(row,row);
+  for(const child of Array.isArray(row.children)?row.children:[])add(child,row);
+ }
+ return [...groups.values()].sort((a,b)=>a.level.localeCompare(b.level)||a.series.localeCompare(b.series)||a.name.localeCompare(b.name,undefined,{numeric:true})||a.edition.localeCompare(b.edition,undefined,{numeric:true}));
+}
+const BOOK_COVER_SOURCES={
+  "B1 PET Complete (revised exam)": [
+    "https://i.ebayimg.com/images/g/ExMAAOSw4JpnrTth/s-l1200.jpg",
+    "https://covers.openlibrary.org/b/isbn/9781108525213-M.jpg?default=false",
+    "https://pictures.abebooks.com/isbn/9781108525213-us.jpg",
+    "https://books.google.com/books/content?vid=ISBN9781108525213&printsec=frontcover&img=1&zoom=1&source=gbs_api"
+  ],
+  "B1 PET Compact (revised exam)": [
+    "https://cdn1.fahasa.com/media/catalog/product/i/m/image_195509_1_30248.jpg",
+    "https://covers.openlibrary.org/b/isbn/9781108616195-M.jpg?default=false",
+    "https://pictures.abebooks.com/isbn/9781108616195-us.jpg",
+    "https://books.google.com/books/content?vid=ISBN9781108616195&printsec=frontcover&img=1&zoom=1&source=gbs_api"
+  ],
+  "PET for Schools Complete Student Book": [
+    "https://website-assets.studocu.com/img/document_thumbnails/820d5b979ab967545a95e7ef22566ec9/thumb_1200_1553.png",
+    "https://static.imosver.com/imagenes_small/9781108/978110853905.jpg",
+    "https://pictures.abebooks.com/isbn/9781108539050-us.jpg",
+    "https://covers.openlibrary.org/b/isbn/9781108539050-M.jpg?default=false",
+    "https://books.google.com/books/content?vid=ISBN9781108539050&printsec=frontcover&img=1&zoom=1&source=gbs_api"
+  ],
+  "B2 FCE Complete (2nd edition)": [
+    "https://pictures.abebooks.com/isbn/9781107633902-us.jpg",
+    "https://covers.openlibrary.org/b/isbn/9781107633902-M.jpg?default=false",
+    "https://books.google.com/books/content?vid=ISBN9781107633902&printsec=frontcover&img=1&zoom=1&source=gbs_api"
+  ],
+  "C1 CAE Complete (3rd edition)": [
+    "https://images.thalia.media/-/BF2000-2000/f2dff1a1900f491898d11d2a03d2c861/complete-advanced-third-edition-student-s-book-with-answers-with-digital-pack-klett-sprachen-gmbh.jpeg",
+    "https://covers.openlibrary.org/b/isbn/9783125352537-M.jpg?default=false",
+    "https://books.google.com/books/content?vid=ISBN9783125352537&printsec=frontcover&img=1&zoom=1&source=gbs_api"
+  ],
+  "C1 CAE Compact (2015 spec)": [
+    "https://armazemdolivro.cdn.magazord.com.br/img/2025/02/produto/1530/compact-advanced-student-s-book-without-answer-c1-english-profile.png",
+    "https://pictures.abebooks.com/isbn/9781107418080-us.jpg",
+    "https://covers.openlibrary.org/b/isbn/9781107418080-M.jpg?default=false",
+    "https://books.google.com/books/content?vid=ISBN9781107418080&printsec=frontcover&img=1&zoom=1&source=gbs_api"
+  ]
+};
+(function mountBooks(){
+ "use strict";
+ const levels={A2:"Key",B1:"Preliminary",B2:"First",C1:"Advanced",C2:"Proficiency"},groups=groupCatalogue(window.SWIFT_CATALOGUE||[]);
+ const roles={book:"Student's book",answers:"Answers",audio:"Audio",collection:"Collections",extras:"Other materials"};
+ const $=id=>document.getElementById(id);
+ const node=(tag,cls,txt)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(txt!==undefined)e.textContent=txt;return e};
+ const read=(key,fallback)=>{try{return JSON.parse(localStorage.getItem(key))??fallback}catch{return fallback}};
+ const old=read("swift.teacher.workspace.v3",{}),savedKey="swift.books.favourites.v1";
+ let saved=new Set(Array.isArray(read(savedKey,null))?read(savedKey,[]):groups.filter(g=>g.ids.some(id=>Array.isArray(old.savedIds)&&old.savedIds.includes(id))).map(g=>g.key));
+ let level="All",series="All",query="",favourites=false;
+ const root=document.documentElement;
+ const mode=read("swift.books.dark.v1",null);
+ if(mode===true||(mode===null&&old.dark===true))root.dataset.theme="dark";
+ const setStorage=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
+ const button=(label,cls,handler)=>{const b=node("button",cls,label);b.type="button";b.addEventListener("click",handler);return b};
+ const link=(title,url)=>{const a=node("a","drive-link",title);a.href=url;a.target="_blank";a.rel="noopener noreferrer";return a};
+ const safeCover=x=>typeof x==="string"&&x.length<650000&&(/^https:\/\/[^ ]+$/i.test(x)||/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/i.test(x));
+ const coverFor=g=>{
+  for(const r of g.records){const sources=[old.coverOverrides?.[r.id],r.coverImage,...(BOOK_COVER_SOURCES[r.title]||[])];for(const x of sources)if(safeCover(x))return x}
+  return "";
+ };
+ const updateNav=()=>{
+  document.querySelectorAll("[data-level]").forEach(b=>b.setAttribute("aria-pressed",String(!favourites&&b.dataset.level===level)));
+  $("saved-nav").setAttribute("aria-pressed",String(favourites));
+  document.querySelectorAll("[data-series]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.series===series)));
+ };
+ function setSaved(g,b){
+  if(saved.has(g.key))saved.delete(g.key);else saved.add(g.key);
+  setStorage(savedKey,[...saved]);b.textContent=saved.has(g.key)?"Saved":"Save";b.setAttribute("aria-pressed",String(saved.has(g.key)));
+  if(favourites)showLibrary();
+ }
+ function cover(g){
+  const media=node("div","book-cover");media.dataset.level=g.level;
+  const fallback=node("div","cover-fallback");fallback.append(node("span","cover-level",g.level),node("span","cover-title",g.name),node("span","cover-edition",g.edition));media.append(fallback);
+  const src=coverFor(g);
+  if(src){const img=node("img","cover-image");img.alt="";img.loading="lazy";img.referrerPolicy="no-referrer";img.addEventListener("error",()=>img.remove());img.src=src;media.append(img)}
+  return media;
+ }
+ function showLibrary(){
+  $("library").hidden=false;$("workspace-detail").hidden=true;$("workspace-detail").replaceChildren();updateNav();
+  $("page-title").textContent=favourites?"Favourites":level==="All"?"All books":level+" "+levels[level];
+  const q=query.trim().toLowerCase();
+  const filtered=groups.filter(g=>(favourites?saved.has(g.key):level==="All"||g.level===level)&&(series==="All"||g.series===series)&&(!q||[g.name,g.edition,g.level,...g.items.map(r=>r.title)].join(" ").toLowerCase().includes(q)));
+  $("result-count").textContent=filtered.length+" "+(filtered.length===1?"title":"titles");
+  const grid=$("book-grid");grid.replaceChildren();
+  if(!filtered.length){const empty=node("div","empty");empty.append(node("h2","",favourites?"No saved books":"No matching books"),node("p","",favourites?"Save books from the library to find them here.":"Try another level or series. New resources must be added to the encrypted catalogue by an administrator."));grid.append(empty);return}
+  for(const g of filtered){
+   const card=node("article","book-card"),open=button("","book-open",()=>showBook(g));
+   open.setAttribute("aria-label","Open "+g.name+", "+g.edition);open.append(cover(g),node("span","book-name",g.name),node("span","book-edition",g.edition));
+   const summary=node("div","book-summary");const types=["book","answers","audio"].filter(role=>g.items.some(r=>r.role===role)).map(role=>roles[role]);summary.textContent=types.length?types.join(" · "):"Resource collection";
+   const save=button(saved.has(g.key)?"Saved":"Save","save-button",()=>setSaved(g,save));save.setAttribute("aria-pressed",String(saved.has(g.key)));
+   const foot=node("div","book-foot");foot.append(summary,save);card.append(open,foot);grid.append(card);
+  }
+ }
+ function showBook(g){
+  $("library").hidden=true;$("workspace-detail").hidden=false;
+  const panel=$("workspace-detail");panel.replaceChildren();
+  const top=node("div","detail-top"),back=button("Back to books","secondary",()=>showLibrary()),title=node("div","detail-title");title.append(node("h1","",g.name),node("p","muted",g.level+" · "+g.edition));top.append(back,title);panel.append(top);
+  const body=node("div","reader-layout"),reader=node("section","reader"),materials=node("aside","materials");
+  reader.setAttribute("aria-label","Document preview");materials.setAttribute("aria-label","Book materials");
+  const toolbar=node("div","reader-toolbar"),readerTitle=node("strong","","Student's book"),openDrive=node("span","muted","");toolbar.append(readerTitle,openDrive);
+  const preview=node("div","preview");const placeholder=()=>{preview.replaceChildren();const e=node("div","empty");e.append(node("h2","","Open a resource"),node("p","","Choose a student book or answer key. Google Drive permissions apply."));preview.append(e)};placeholder();
+  const showFile=(r)=>{
+   const src=previewUrl(r.url);readerTitle.textContent=r.title;openDrive.replaceChildren(link("Open in Drive",r.url));preview.replaceChildren();
+   if(src){const frame=node("iframe","document-frame");frame.title=r.title;frame.src=src;frame.setAttribute("allowfullscreen","");preview.append(frame)}
+   else{const empty=node("div","empty");empty.append(node("h2","","Open in Google Drive"),node("p","","This resource does not have an embedded file preview."),link("Open resource",r.url));preview.append(empty)}
+  };
+  reader.append(toolbar,preview);
+  const tabs=node("div","material-tabs"),list=node("div","material-list");materials.append(node("h2","","Materials"),tabs,list);
+  function showRole(role){
+   tabs.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.role===role)));list.replaceChildren();
+   const items=g.items.filter(r=>r.role===role);
+   if(!items.length){const e=node("div","small-empty");e.textContent="No "+roles[role].toLowerCase()+" indexed for this edition. Check the book collection or ask the administrator.";list.append(e);return}
+   if(role==="audio")list.append(node("p","muted","Audio collections open in Google Drive. In-app authenticated playback is not yet configured."));
+   for(const r of items){const row=node("div","material-row");row.append(node("span","resource-title",r.title));if(previewUrl(r.url)&&role!=="audio")row.append(button("Preview","small-button",()=>showFile(r)));row.append(link(role==="audio"?"Open audio":"Open in Drive",r.url));list.append(row)}
+  }
+  for(const role of ["book","answers","audio","collection","extras"]){const b=button(roles[role],"material-tab",()=>showRole(role));b.dataset.role=role;tabs.append(b)}
+  showRole("book");const initial=g.items.find(r=>r.role==="book"&&previewUrl(r.url));if(initial)showFile(initial);
+  body.append(reader,materials);panel.append(body);title.querySelector("h1").tabIndex=-1;title.querySelector("h1").focus();
+ }
+ document.querySelectorAll("[data-level]").forEach(b=>b.addEventListener("click",()=>{level=b.dataset.level;favourites=false;showLibrary()}));
+ document.querySelectorAll("[data-series]").forEach(b=>b.addEventListener("click",()=>{series=b.dataset.series;showLibrary()}));
+ $("saved-nav").addEventListener("click",()=>{favourites=true;level="All";showLibrary()});
+ $("book-search").addEventListener("input",e=>{query=e.target.value;showLibrary()});
+ $("theme-toggle").addEventListener("click",()=>{const dark=root.dataset.theme!=="dark";root.dataset.theme=dark?"dark":"light";setStorage("swift.books.dark.v1",dark);$("theme-toggle").textContent=dark?"Light mode":"Dark mode"});
+ $("theme-toggle").textContent=root.dataset.theme==="dark"?"Light mode":"Dark mode";showLibrary();
+})();
