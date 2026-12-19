@@ -270,7 +270,7 @@
     const data=JSON.parse(new TextDecoder().decode(bytes));
     if(Array.isArray(data)&&data.every(x=>x&&typeof x.title==='string'&&typeof x.url==='string'))return data;
     if(data&&data.version===1&&Array.isArray(data.rows)){
-      const rows=data.rows.map(r=>Array.isArray(r)?{id:r[0],title:r[1],url:r[2],level:r[3],kind:r[4]}:r);
+      const rows=data.rows.map(r=>Array.isArray(r)?{id:r[0],title:r[1],url:r[2]==='Audio'?`https://drive.google.com/drive/folders/${r[0]}`:`https://drive.google.com/file/d/${r[0]}/view`,level:String(r[1]).slice(0,2),kind:r[2]}:r);
       if(!rows.every(x=>x&&typeof x.id==='string'&&typeof x.title==='string'&&typeof x.url==='string'&&typeof x.level==='string'&&typeof x.kind==='string'))throw Error('Invalid encrypted catalogue supplement.');
       return {version:1,rows};
     }
