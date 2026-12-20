@@ -35,5 +35,63 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 }
 @media(max-width:380px){.topbar-label{display:none}.topbar-actions{width:100%}.topbar-actions button{flex:1 1 auto}.book-grid{gap:8px}.content{padding-inline:10px}}
 
-</style><link rel="preload" as="script" href="books.js?v=20261220-optimised"></head>
-<body><div class="workspace"><aside class="sidebar"><a class="brand" href="index.html"><img src="logo.png" alt="Swift English"><span><strong>Swift Books</strong><small>Teacher library</small></span></a><nav aria-label="Book levels"><p class="side-label">EXAM LEVEL</p><div class="level-list"><button class="nav-button" data-level="All" type="button" aria-pressed="true">All books</button><button class="nav-button" data-level="A2" type="button"><span class="level-tag">A2</span>Key</button><button class="nav-button" data-level="B1" type="button"><span class="level-tag">B1</span>Preliminary</button><button class="nav-button" data-level="B2" type="button"><span class="level-tag">B2</span>First</button><button class="nav-button" data-level="C1" type="button"><span class="level-tag">C1</span>Advanced</button><button class="nav-button" data-level="C2" type="button"><span class="level-tag">C2</span>Proficiency</button><button class="nav-button" id="saved-nav" type="button">Favourites</button></div></nav><div class="side-bottom"><button class="side-admin-link" id="manage-resources-nav" type="button">Manage covers and resources</button></div></aside><div class="main-shell"><header class="topbar"><span class="topbar-label">Staff teaching resources</span><div class="topbar-actions"><button class="secondary" id="theme-toggle" type="button">Dark mode</button><button class="secondary" id="admin-nav" type="button">Administration</button></div></header><main class="content"><section id="library"><div class="library-head"><div><h1 id="page-title">All books</h1><p class="muted">Coursebooks, answer keys and listening materials</p></div><input id="book-search" class="search" type="search" placeholder="Search title, edition or level" aria-label="Search books"></div><div class="filter-row"><div class="series" aria-label="Book series"><button class="filter" type="button" data-series="All" aria-pressed="true">All series</button><button class="filter" type="button" data-series="Compact">Compact</button><button class="filter" type="button" data-series="Complete">Complete</button><button class="filter" type="button" data-series="Trainer">Trainer</button><button class="filter" type="button" data-series="Ready for C2">Ready for C2</button></div><span class="muted" id="result-count" aria-live="polite"></span></div><div class="book-grid" id="book-grid"></div><p id="cover-status" role="status">Loading shared covers…</p><p class="notice">Only resources released by the encrypted catalogue are shown. Google Drive permissions apply.</p></section><section id="workspace-detail" hidden></section></main></div></div><script src="gate.js?v=20261220-optimised"></script></body></html>
+
+/* Refine the existing Swift palette and shared control scale. */
+:root{--control-height:36px;--control-border:#8796a7;--primary:#214b78;--on-primary:#fff;--error:#a13929}
+html[data-theme=dark]{--control-border:#718498;--primary:#a8cdfb;--on-primary:#142434;--error:#ffb5a7}
+button,input,select,textarea{font-family:inherit}
+input,select,textarea{caret-color:var(--accent)}
+input::placeholder,textarea::placeholder{color:var(--muted);opacity:1}
+.search,.admin-input{border-color:var(--control-border)}
+.secondary,.small-button,.save-button,.swift-lock-button{display:inline-flex;align-items:center;justify-content:center;min-height:var(--control-height);line-height:1.35;text-align:center;border-radius:7px;white-space:normal}
+.secondary,.small-button,.save-button{border-color:var(--control-border)}
+button:disabled{opacity:.55;cursor:not-allowed}
+.sidebar :focus-visible{outline-color:var(--sidebar-muted)}
+.nav-button[aria-pressed=true]{background:#ffffff20}
+.book-card{gap:0;overflow-wrap:anywhere}
+.book-cover{height:clamp(170px,16vw,224px);margin-bottom:14px}
+.book-name{font-size:14px;line-height:1.45;font-weight:600;letter-spacing:-.01em}
+.book-edition{font-size:12px;line-height:1.45;min-height:2.9em}
+.book-foot{align-items:flex-start;gap:8px;flex-wrap:wrap}
+.book-summary{font-size:11px;line-height:1.5;flex:1 1 90px}
+.save-button{min-height:32px;align-self:flex-end;font-size:12px}
+#result-count,.admin-stat-value{font-variant-numeric:tabular-nums}
+.reader-toolbar{font-size:13px;min-height:48px}
+.reader-toolbar .drive-link{font-size:12px}
+.material-tabs{gap:6px}
+.material-tab{min-height:36px;font-size:12px;line-height:1.35;border-color:var(--control-border)}
+.material-tab[aria-pressed=true],.filter[aria-pressed=true],.save-button[aria-pressed=true]{border-color:var(--accent);font-weight:600}
+.resource-title,.drive-link,.small-empty{font-size:13px;line-height:1.5}
+.material-row{gap:8px 12px}
+.audio-tracks{scrollbar-color:var(--control-border) var(--bg);scrollbar-width:thin}
+.audio-browser .drive-link{overflow-wrap:anywhere}
+.admin-panel>p,.admin-status,.admin-field-label,.admin-stat-label{font-size:13px;line-height:1.5}
+.admin-panel>p{max-width:70ch}
+.admin-cover-preview{margin:12px 0}
+.cover-result-title{font-size:13px}
+.cover-result p{font-size:12px}
+.admin-actions .secondary{min-height:var(--control-height)}
+.admin-panel .admin-actions{align-items:center}
+@media(min-width:1001px){
+ .sidebar{position:sticky;top:0;height:100dvh;min-height:0;overflow-y:auto;align-self:start}
+ .reader{position:sticky;top:16px}
+ .document-frame{height:calc(100dvh - 185px);min-height:430px}
+}
+@media(max-width:1000px){.reader{position:static}}
+@media(max-width:720px){
+ :root{--control-height:44px}
+ .book-cover{height:clamp(140px,40vw,220px);margin-bottom:10px}
+ .book-edition{min-height:0;margin-bottom:8px}
+ .book-foot{flex-direction:column;align-items:stretch}
+ .book-summary{flex:0 1 auto}
+ .save-button{min-height:44px;align-self:stretch}
+ .material-tab,.small-button,.swift-lock-button{min-height:44px}
+ .material-row{padding-block:12px}
+ .reader-toolbar{padding:10px 12px}
+ .audio-tracks{max-height:min(340px,45dvh)}
+ .admin-actions>*{min-width:0}
+}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important}}
+
+</style><link rel="preload" as="script" href="books.js?v=20261220-polished"></head>
+<body><div class="workspace"><aside class="sidebar"><a class="brand" href="index.html"><img src="logo.png" alt="Swift English"><span><strong>Swift Books</strong><small>Teacher library</small></span></a><nav aria-label="Book levels"><p class="side-label">EXAM LEVEL</p><div class="level-list"><button class="nav-button" data-level="All" type="button" aria-pressed="true">All books</button><button class="nav-button" data-level="A2" type="button"><span class="level-tag">A2</span>Key</button><button class="nav-button" data-level="B1" type="button"><span class="level-tag">B1</span>Preliminary</button><button class="nav-button" data-level="B2" type="button"><span class="level-tag">B2</span>First</button><button class="nav-button" data-level="C1" type="button"><span class="level-tag">C1</span>Advanced</button><button class="nav-button" data-level="C2" type="button"><span class="level-tag">C2</span>Proficiency</button><button class="nav-button" id="saved-nav" type="button">Favourites</button></div></nav><div class="side-bottom"><button class="side-admin-link" id="manage-resources-nav" type="button">Manage covers and resources</button></div></aside><div class="main-shell"><header class="topbar"><span class="topbar-label">Staff teaching resources</span><div class="topbar-actions"><button class="secondary" id="theme-toggle" type="button">Dark mode</button><button class="secondary" id="admin-nav" type="button">Administration</button></div></header><main class="content"><section id="library"><div class="library-head"><div><h1 id="page-title">All books</h1><p class="muted">Coursebooks, answer keys and listening materials</p></div><input id="book-search" class="search" type="search" placeholder="Search title, edition or level" aria-label="Search books"></div><div class="filter-row"><div class="series" aria-label="Book series"><button class="filter" type="button" data-series="All" aria-pressed="true">All series</button><button class="filter" type="button" data-series="Compact">Compact</button><button class="filter" type="button" data-series="Complete">Complete</button><button class="filter" type="button" data-series="Trainer">Trainer</button><button class="filter" type="button" data-series="Ready for C2">Ready for C2</button></div><span class="muted" id="result-count" aria-live="polite"></span></div><div class="book-grid" id="book-grid"></div><p id="cover-status" role="status">Loading shared covers…</p><p class="notice">Only resources released by the encrypted catalogue are shown. Google Drive permissions apply.</p></section><section id="workspace-detail" hidden></section></main></div></div><script src="gate.js?v=20261220-polished"></script></body></html>
