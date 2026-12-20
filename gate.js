@@ -3,27 +3,14 @@
   'use strict';
   if(document.documentElement.dataset.startView!=='books'){location.replace('index.html');return;}
   document.documentElement.classList.add('swift-locked');
+  // Match the PIN screen to the saved application theme, before the library mounts.
+  try{
+    const mode=JSON.parse(localStorage.getItem('swift.books.dark.v1'));
+    const legacy=mode===null?JSON.parse(localStorage.getItem('swift.teacher.workspace.v3')):null;
+    if(mode===true||(mode===null&&legacy?.dark===true))document.documentElement.dataset.theme='dark';
+  }catch{}
   const style=document.createElement('style');
-  style.textContent=[
-    'html.swift-locked .workspace{visibility:hidden!important}',
-    '#swift-gate{position:fixed;inset:0;z-index:99999;display:grid;place-items:center;padding:24px;background:#f0efe9;font-family:IBM Plex Sans,system-ui,sans-serif;color:#283d39}',
-    '#swift-gate .panel{width:min(100%,424px);background:#fffefa;border:1px solid #dadfd6;border-top:3px solid #436f60;border-radius:5px;padding:38px 36px 30px;box-shadow:none;text-align:center}',
-    '#swift-gate img{width:176px;max-width:82%;height:auto;margin:0 auto 25px;display:block}',
-    '#swift-gate h1{font:500 33px/1.15 Source Serif 4,Georgia,serif;letter-spacing:-.5px;margin:0 0 12px}',
-    '#swift-gate p{color:#6b7d72;font-size:13px;line-height:1.7;margin:0 0 27px}',
-    '#swift-gate label{display:block;font-size:12px;font-weight:600;text-align:left;margin-bottom:8px}',
-    '#swift-gate input{box-sizing:border-box;width:100%;padding:13px;border:1px solid #b7c4ba;border-radius:3px;background:#fff;font:inherit}',
-    '#swift-gate input:focus{outline:2px solid #8da99c;outline-offset:2px}',
-    '#swift-gate button{width:100%;margin-top:13px;border:0;border-radius:3px;padding:13px;background:#31594e;color:white;font-weight:600;font-size:13px;cursor:pointer}',
-    '#swift-gate .pin-pad{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:16px}',
-    '#swift-gate .pin-pad button{margin:0;padding:14px 8px;background:#edf2f6;color:#172e4a;border:1px solid #d5dfe8;border-radius:8px;font-size:20px;line-height:1.2;font-family:Montserrat,system-ui,sans-serif}',
-    '#swift-gate .pin-pad button:focus-visible{outline:3px solid #285a91;outline-offset:2px}',
-    '#swift-gate input{text-align:center;font-size:26px;letter-spacing:12px}',
-    '#swift-gate button:disabled{opacity:.6;cursor:wait}',
-    '#swift-gate small{font-size:11px;color:#7b8a80;display:block;line-height:1.65;margin-top:17px}',
-    '#swift-gate .message{min-height:20px;margin-top:10px;color:#a0412b;font-size:13px}',
-    '.swift-lock-button{background:transparent;border:1px solid #b4c7bc;border-radius:3px;padding:6px 10px;color:inherit;cursor:pointer}'
-  ].join('');
+  style.textContent="\nhtml.swift-locked .workspace{visibility:hidden!important}\n#swift-gate{position:fixed;inset:0;z-index:99999;display:flex;flex-direction:column;overflow:auto;padding:clamp(16px,4vw,32px);background:var(--bg);font-family:Montserrat,Arial,sans-serif;color:var(--text);overscroll-behavior:contain}\n#swift-gate .panel{width:min(100%,400px);flex:none;margin:auto;box-sizing:border-box;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:clamp(22px,6vw,36px);text-align:center}\n#swift-gate img{width:136px;height:60px;object-fit:contain;display:block;margin:0 auto 20px;background:#fff;border-radius:8px;padding:8px}\n#swift-gate h1{font:700 28px/1.2 Montserrat,Arial,sans-serif;letter-spacing:-.03em;margin:0 0 8px}\n#swift-gate p{color:var(--muted);font-size:13px;line-height:1.6;margin:0 0 24px}\n#swift-gate label{display:block;font-size:12px;font-weight:600;text-align:left;margin-bottom:8px}\n#swift-gate input{box-sizing:border-box;width:100%;height:52px;padding:10px 16px;border:1px solid var(--control-border);border-radius:8px;background:var(--surface);color:var(--text);font:600 24px/1 Montserrat,Arial,sans-serif;text-align:center;letter-spacing:.5em;caret-color:var(--accent)}\n#swift-gate button{width:100%;min-height:44px;margin-top:12px;border:1px solid transparent;border-radius:8px;padding:12px;background:var(--primary);color:var(--on-primary);font:600 13px/1.4 Montserrat,Arial,sans-serif;cursor:pointer}\n#swift-gate .pin-pad{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}\n#swift-gate .pin-pad button{margin:0;min-height:48px;padding:10px 4px;background:var(--soft);color:var(--text);border-color:var(--control-border);font-size:20px;font-variant-numeric:tabular-nums}\n#swift-gate .pin-pad button:nth-child(10),#swift-gate .pin-pad button:last-child{font-size:12px}\n#swift-gate button:not(:disabled):hover{filter:brightness(.96)}\n#swift-gate input:focus-visible,#swift-gate button:focus-visible{outline:2px solid var(--focus);outline-offset:3px}\n#swift-gate button:disabled{opacity:.65;cursor:wait}\n#swift-gate small{font-size:11px;color:var(--muted);display:block;line-height:1.65;margin-top:16px}\n#swift-gate .message{min-height:20px;margin-top:10px;color:var(--error);font-size:13px;line-height:1.45}\n.swift-lock-button{background:var(--surface);border:1px solid var(--control-border);padding:9px 12px;color:var(--text);font-size:12px;font-weight:600;cursor:pointer}\n.swift-lock-button:hover{background:var(--soft)}\n@media(max-height:650px){#swift-gate .panel{padding:20px}#swift-gate img{height:48px;margin-bottom:12px}#swift-gate p{margin-bottom:16px}}\n";
   document.head.appendChild(style);
   const screen=document.createElement('section');
   screen.id='swift-gate';
@@ -307,7 +294,7 @@
       window.SWIFT_CATALOGUE=await unlock(input.value);
       input.value='';
       const app=document.createElement('script');
-      app.src='books.js?v=20261220-optimised';
+      app.src='books.js?v=20261220-polished';
       app.onerror=()=>{message.textContent='Unable to load portal. Reload the page.';};
       app.onload=()=>{
         document.documentElement.classList.remove('swift-locked');screen.remove();
