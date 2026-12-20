@@ -490,7 +490,7 @@ async function fetchSharedCovers(fetcher=fetch){
   }
   const catalogue=node("section","admin-panel");
   catalogue.append(node("h2","","Catalogue and access"),node("p","muted","The encrypted catalogue is read-only in this interface. Adding or removing Drive resources, changing ownership, or updating answer-key access requires an authorised catalogue update. Google Drive permissions remain the access control for the underlying files."));
-  const legacy=node("a","secondary","Previous library & lesson planner");legacy.href="legacy.html";catalogue.append(legacy);panel.append(catalogue);
+  panel.append(catalogue);
   let pendingCoverData="";
   function selected(){return groups.find(g=>g.key===select.value)||groups[0]}
   function currentOverride(g){return Object.hasOwn(drafts,g.key)?(drafts[g.key].value||""):(published[g.key]||"")}
