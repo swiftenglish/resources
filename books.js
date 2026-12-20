@@ -325,7 +325,7 @@ async function fetchSharedCovers(fetcher=fetch){
     const src=driveAudioMedia(track);
     if(!src){showDrivePlayer();return}
     const audio=node("audio","audio-native");activeAudio=audio;audio.controls=true;audio.preload="none";audio.setAttribute("aria-label",track.name);
-    audio.addEventListener("error",()=>{if(closed||activeAudio!==audio)return;status.textContent="Direct playback unavailable. Try the Drive preview.";playback.append(button("Use Drive preview","small-button",showDrivePlayer))},{once:true});
+    audio.addEventListener("error",()=>{if(closed||activeAudio!==audio)return;status.textContent="Direct playback unavailable. Try the Drive preview."},{once:true});
     audio.src=src;playback.append(audio,button("Use Drive preview","small-button",showDrivePlayer));
     status.textContent="Recording selected. Press play.";
    }
@@ -344,7 +344,7 @@ async function fetchSharedCovers(fetcher=fetch){
    function openFolder(folder,back=false){
     cancelRequest();stopPlayer();if(!back)stack.push(folder);pageToken="";loaded=0;seen=new Set();entries.replaceChildren();
     folderPanel.replaceChildren(button(stack.length>1?"Back to parent folder":"Back to audio collections","small-button",()=>{if(stack.length>1){stack.pop();openFolder(stack[stack.length-1],true)}else showRoots()}),node("h3","audio-folder-title",folder.name),link("Open folder in Drive",driveAudioLink(folder)),entries,more);
-    more.hidden=true;loadPage(true);
+    more.hidden=true;more.textContent="Load more";loadPage(true);
    }
    async function loadPage(first){
     const folder=stack[stack.length-1];if(!folder||closed||request)return;
@@ -355,7 +355,7 @@ async function fetchSharedCovers(fetcher=fetch){
      const result=await listDriveAudio(folder,pageToken,controller.signal);
      if(closed||current!==serial||!controls.isConnected)return;
      for(const r of result.items){if(seen.has(r.id))continue;seen.add(r.id);entries.append(itemRow(r));loaded++}
-     pageToken=result.nextPageToken;more.hidden=!pageToken;
+     pageToken=result.nextPageToken;more.hidden=!pageToken;more.textContent="Load more";
      status.textContent=loaded?loaded+" audio items and subfolders"+(pageToken?" loaded. More available.":"."):pageToken?"No recordings on this page. Load more.":"No supported audio recordings or subfolders found.";
     }catch(e){
      if(closed||current!==serial)return;
