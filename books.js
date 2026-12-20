@@ -24,6 +24,54 @@ function bookIdentity(row){
  return {key:[level,series,schools?"schools":"standard",n,ed||yearEdition||spec||"unspecified"].join("|"),level,series,name,edition:edition||"Edition not specified"};
 }
 
+
+/* Read-only access to link-shared audio. The public browser key identifies the
+ * Google Cloud project; it is not a user's OAuth token or an access grant. */
+const DRIVE_AUDIO_BROWSER_KEY="AIzaSyAKWm00Ty7qw1Wjnslbw0_DwgWLWrnWTkY";
+const DRIVE_AUDIO_API="https://www.googleapis.com/drive/v3/files";
+const DRIVE_AUDIO_FOLDER="application/vnd.google-apps.folder";
+const driveAudioId=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x);
+function driveAudioRef(url){
+ if(!safeDrive(url))return null;
+ const m=url.match(/^https:\/\/drive\.google\.com\/(drive\/folders|file\/d)\/([A-Za-z0-9_-]+)(?:[/?#]|$)/);
+ if(!m||!driveAudioId(m[2]))return null;
+ const key=url.match(/[?&]resourcekey=([A-Za-z0-9_-]+)(?:[&#]|$)/i)?.[1]||"";
+ return {id:m[2],folder:m[1]==="drive/folders",resourceKey:key};
+}
+function driveAudioLink(r,preview=false){
+ if(!driveAudioId(r.id))return "";
+ const path=r.folder?"drive/folders/"+r.id:"file/d/"+r.id+(preview?"/preview":"/view");
+ return "https://drive.google.com/"+path+(driveAudioId(r.resourceKey)?"?resourcekey="+encodeURIComponent(r.resourceKey):"");
+}
+function driveAudioQuery(params){
+ return Object.entries(params).filter(([,v])=>v!==undefined&&v!=="").map(([k,v])=>encodeURIComponent(k)+"="+encodeURIComponent(String(v))).join("&");
+}
+function driveAudioItem(r){
+ if(!r||!driveAudioId(r.id)||typeof r.name!=="string")return null;
+ const folder=r.mimeType===DRIVE_AUDIO_FOLDER;
+ if(!folder&&!/^audio\//i.test(String(r.mimeType||""))&&!/\.(mp3|m4a|aac|wav|ogg|opus|flac|aiff|wma)$/i.test(r.name))return null;
+ return {id:r.id,name:r.name.slice(0,300),folder,resourceKey:driveAudioId(r.resourceKey)?r.resourceKey:"",canDownload:r.capabilities?.canDownload!==false};
+}
+async function listDriveAudio(folder,pageToken,signal,fetcher=fetch){
+ if(!folder?.folder||!driveAudioId(folder.id))throw Error("Invalid audio folder.");
+ const params={key:DRIVE_AUDIO_BROWSER_KEY,q:"'"+folder.id+"' in parents and trashed = false",fields:"nextPageToken,files(id,name,mimeType,resourceKey,capabilities(canDownload))",orderBy:"name_natural",pageSize:200,supportsAllDrives:true,includeItemsFromAllDrives:true,pageToken:pageToken||""};
+ const headers=driveAudioId(folder.resourceKey)?{"X-Goog-Drive-Resource-Keys":folder.id+"/"+folder.resourceKey}:{};
+ const response=await fetcher(DRIVE_AUDIO_API+"?"+driveAudioQuery(params),{signal,headers,credentials:"omit",cache:"no-store"});
+ if(!response.ok){
+  if(response.status===403)throw Error("Drive did not allow public folder listing. Check file sharing or the browser API key's Drive API restrictions.");
+  if(response.status===404)throw Error("Audio folder not found or not accessible with this link.");
+  if(response.status===429)throw Error("Drive request limit reached. Try again shortly.");
+  throw Error("Drive could not list the audio folder (HTTP "+response.status+").");
+ }
+ const data=await response.json();
+ if(!data||!Array.isArray(data.files))throw Error("Invalid response from Google Drive.");
+ return {items:data.files.map(driveAudioItem).filter(Boolean),nextPageToken:typeof data.nextPageToken==="string"?data.nextPageToken:""};
+}
+function driveAudioMedia(r){
+ if(!r||r.folder||!driveAudioId(r.id)||r.resourceKey||r.canDownload===false)return "";
+ return DRIVE_AUDIO_API+"/"+r.id+"?"+driveAudioQuery({alt:"media",key:DRIVE_AUDIO_BROWSER_KEY,supportsAllDrives:true});
+}
+
 function resourceRole(row){
  const title=String(row.title||""),kind=String(row.kind||""),category=String(row.category||""),type=String(row.mime_type||row.mimeType||"");
  if(/audio scripts?|transcripts?|tapescripts?/i.test(title+" "+kind))return "extras";
@@ -217,7 +265,9 @@ async function fetchSharedCovers(fetcher=fetch){
   if(src){const img=node("img","cover-image");img.alt="";img.loading="lazy";img.referrerPolicy="no-referrer";img.addEventListener("error",()=>img.remove());img.src=src;media.append(img)}
   return media;
  }
+ let disposeAudio=()=>{};
  function showLibrary(){
+  disposeAudio();disposeAudio=()=>{};
   $("library").hidden=false;$("workspace-detail").hidden=true;$("workspace-detail").replaceChildren();updateNav();
   $("page-title").textContent=favourites?"Favourites":level==="All"?"All books":level+" "+levels[level];
   const q=query.trim().toLowerCase();
@@ -234,6 +284,7 @@ async function fetchSharedCovers(fetcher=fetch){
   }
  }
  function showBook(g){
+  disposeAudio();disposeAudio=()=>{};
   $("library").hidden=true;$("workspace-detail").hidden=false;
   const panel=$("workspace-detail");panel.replaceChildren();
   const top=node("div","detail-top"),back=button("Back to books","secondary",()=>showLibrary()),title=node("div","detail-title");title.append(node("h1","",g.name),node("p","muted",g.level+" · "+g.edition));top.append(back,title);panel.append(top);
@@ -248,12 +299,83 @@ async function fetchSharedCovers(fetcher=fetch){
   };
   reader.append(toolbar,preview);
   const tabs=node("div","material-tabs"),list=node("div","material-list");materials.append(node("h2","","Materials"),tabs,list);
+  function showAudio(items){
+   const controls=node("div","audio-browser"),player=node("div","audio-player"),folderPanel=node("div","audio-folder"),status=node("p","muted","Choose an audio collection or recording.");
+   status.setAttribute("role","status");
+   list.append(controls);controls.append(status,player,folderPanel);
+   let activeAudio=null,request=null,closed=false,serial=0,stack=[],pageToken="",loaded=0,seen=new Set();
+   function stopPlayer(){
+    if(activeAudio){activeAudio.pause();activeAudio.removeAttribute("src");activeAudio.load();activeAudio=null}
+    player.replaceChildren();
+   }
+   function cancelRequest(){serial++;if(request){request.abort();request=null}}
+   disposeAudio=()=>{closed=true;cancelRequest();stopPlayer()};
+   function playTrack(track){
+    stopPlayer();const url=driveAudioLink(track);
+    if(!url)return;
+    const label=node("strong","resource-title",track.name);
+    const playback=node("div","audio-playback");
+    const open=link("Open recording in Drive",url);
+    function showDrivePlayer(){
+     if(activeAudio){activeAudio.pause();activeAudio.removeAttribute("src");activeAudio.load();activeAudio=null}
+     playback.replaceChildren();
+     const frame=node("iframe","audio-preview");frame.title=track.name;frame.src=driveAudioLink(track,true);frame.setAttribute("allow","autoplay");playback.append(frame);
+    }
+    player.append(label,playback,open);
+    const src=driveAudioMedia(track);
+    if(!src){showDrivePlayer();return}
+    const audio=node("audio","audio-native");activeAudio=audio;audio.controls=true;audio.preload="none";audio.setAttribute("aria-label",track.name);
+    audio.addEventListener("error",()=>{if(closed||activeAudio!==audio)return;status.textContent="Direct playback unavailable. Try the Drive preview.";playback.append(button("Use Drive preview","small-button",showDrivePlayer))},{once:true});
+    audio.src=src;playback.append(audio,button("Use Drive preview","small-button",showDrivePlayer));
+    status.textContent="Recording selected. Press play.";
+   }
+   const roots=items.map(r=>{const ref=driveAudioRef(r.url);return ref?{...ref,name:r.title,canDownload:true}:null}).filter(Boolean);
+   function itemRow(r,root=false){
+    const row=node("div","material-row");
+    row.append(node("span","resource-title",r.name),button(r.folder?"Browse tracks":"Select recording","small-button",()=>r.folder?openFolder(r):playTrack(r)),link(r.folder?"Open folder in Drive":"Open in Drive",driveAudioLink(r)));
+    return row;
+   }
+   function showRoots(){
+    cancelRequest();stopPlayer();stack=[];folderPanel.replaceChildren();status.textContent="Choose an audio collection or recording.";
+    if(!roots.length){folderPanel.append(node("p","muted","No supported audio links are indexed."));for(const r of items)folderPanel.append(link(r.title,r.url));return}
+    for(const r of roots)folderPanel.append(itemRow(r,true));
+   }
+   const entries=node("div","audio-tracks"),more=button("Load more","small-button",()=>loadPage(false));
+   function openFolder(folder,back=false){
+    cancelRequest();stopPlayer();if(!back)stack.push(folder);pageToken="";loaded=0;seen=new Set();entries.replaceChildren();
+    folderPanel.replaceChildren(button(stack.length>1?"Back to parent folder":"Back to audio collections","small-button",()=>{if(stack.length>1){stack.pop();openFolder(stack[stack.length-1],true)}else showRoots()}),node("h3","audio-folder-title",folder.name),link("Open folder in Drive",driveAudioLink(folder)),entries,more);
+    more.hidden=true;loadPage(true);
+   }
+   async function loadPage(first){
+    const folder=stack[stack.length-1];if(!folder||closed||request)return;
+    const current=++serial,controller=new AbortController();request=controller;
+    const timeout=setTimeout(()=>controller.abort(),12000);more.disabled=true;
+    status.textContent="Loading recordings…";
+    try{
+     const result=await listDriveAudio(folder,pageToken,controller.signal);
+     if(closed||current!==serial||!controls.isConnected)return;
+     for(const r of result.items){if(seen.has(r.id))continue;seen.add(r.id);entries.append(itemRow(r));loaded++}
+     pageToken=result.nextPageToken;more.hidden=!pageToken;
+     status.textContent=loaded?loaded+" audio items and subfolders"+(pageToken?" loaded. More available.":"."):pageToken?"No recordings on this page. Load more.":"No supported audio recordings or subfolders found.";
+    }catch(e){
+     if(closed||current!==serial)return;
+     status.textContent=e?.name==="AbortError"?"Drive request timed out. Use Open folder in Drive or try again.":(e?.message||"Unable to load audio.");
+     more.hidden=false;more.textContent="Retry";
+    }finally{
+     clearTimeout(timeout);
+     if(current===serial){request=null;more.disabled=false;if(more.textContent!=="Retry"||pageToken)more.textContent="Load more"}
+    }
+   }
+   showRoots();
+   if(roots.length===1){const r=roots[0];if(r.folder)openFolder(r);else playTrack(r)}
+  }
   function showRole(role){
+   disposeAudio();disposeAudio=()=>{};
    tabs.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.role===role)));list.replaceChildren();
    const items=g.items.filter(r=>r.role===role);
    if(!items.length){const e=node("div","small-empty");e.textContent="No "+roles[role].toLowerCase()+" indexed for this edition. Check the book collection or ask the administrator.";list.append(e);return}
-   if(role==="audio")list.append(node("p","muted","Audio collections open in Google Drive. In-app authenticated playback is not yet configured."));
-   for(const r of items){const row=node("div","material-row");row.append(node("span","resource-title",r.title));if(previewUrl(r.url)&&role!=="audio")row.append(button("Preview","small-button",()=>showFile(r)));row.append(link(role==="audio"?"Open audio":"Open in Drive",r.url));list.append(row)}
+   if(role==="audio"){showAudio(items);return}
+   for(const r of items){const row=node("div","material-row");row.append(node("span","resource-title",r.title));if(previewUrl(r.url))row.append(button("Preview","small-button",()=>showFile(r)));row.append(link("Open in Drive",r.url));list.append(row)}
   }
   for(const role of ["book","answers","audio","collection","extras"]){const b=button(roles[role],"material-tab",()=>showRole(role));b.dataset.role=role;tabs.append(b)}
   showRole("book");const initial=g.items.find(r=>r.role==="book"&&previewUrl(r.url));if(initial)showFile(initial);
@@ -262,6 +384,7 @@ async function fetchSharedCovers(fetcher=fetch){
 
  let coverSelection=groups[0]?.key||"";
  function showAdmin(){
+  disposeAudio();disposeAudio=()=>{};
   $("library").hidden=true;$("workspace-detail").hidden=false;
   const panel=$("workspace-detail");panel.replaceChildren();
   const top=node("div","detail-top"),back=button("Back to books","secondary",showLibrary),title=node("div","detail-title");
