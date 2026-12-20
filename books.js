@@ -208,7 +208,7 @@ async function fetchSharedCovers(fetcher=fetch){
  }finally{clearTimeout(timer)}
 }
 
-(async function mountBooks(){
+(function mountBooks(){
  "use strict";
  const levels={A2:"Key",B1:"Preliminary",B2:"First",C1:"Advanced",C2:"Proficiency"},groups=groupCatalogue(window.SWIFT_CATALOGUE||[]);
  const roles={book:"Student's book",answers:"Answers",audio:"Audio",collection:"Collections",extras:"Other materials"};
@@ -234,12 +234,25 @@ async function fetchSharedCovers(fetcher=fetch){
   if(setStorage(draftKey,next))drafts=next;
  }
  async function refreshPublished(){try{published=await fetchSharedCovers();centralReady=true;reconcileDrafts();return true}catch{centralReady=false;return false}}
- await refreshPublished();
+ let initialCoversPending=true,viewEpoch=0;
  const defaultCover=g=>{
   for(const r of g.records){const sources=[r.coverImage,...(BOOK_COVER_SOURCES[r.title]||[])];for(const x of sources)if(sharedCoverValue(x)&&x)return x}
   return knownCoverCandidates(g).map(c=>c.image).find(x=>sharedCoverValue(x)&&x)||"";
  };
- const coverFor=g=>Object.hasOwn(published,g.key)&&published[g.key]!==null?published[g.key]:defaultCover(g);
+ const defaultCovers=new Map();
+ const coverFor=g=>{
+  if(Object.hasOwn(published,g.key)&&published[g.key]!==null)return published[g.key];
+  if(!defaultCovers.has(g.key))defaultCovers.set(g.key,defaultCover(g));
+  return defaultCovers.get(g.key)||"";
+ };
+ const searchIndex=new Map(groups.map(g=>[g.name,g.edition,g.level,...g.items.map(r=>r.title)].join(" ").toLowerCase()).map((value,i)=>[groups[i].key,value]));
+ const cards=new Map();
+ let emptyState=null;
+ const initialCoverLoad=refreshPublished().finally(()=>{
+  initialCoversPending=false;
+  $("cover-status").textContent=centralReady?"":"Shared covers could not be loaded. Showing available references.";
+  syncVisibleCovers();
+ });
  const legacyCover=g=>g.ids.map(id=>old.coverOverrides?.[id]).find(x=>x&&sharedCoverValue(x))||"";
  function stageDraft(g,value){
   if(!centralReady||!sharedCoverValue(value))return false;
@@ -258,32 +271,60 @@ async function fetchSharedCovers(fetcher=fetch){
   setStorage(savedKey,[...saved]);b.textContent=saved.has(g.key)?"Saved":"Save";b.setAttribute("aria-pressed",String(saved.has(g.key)));
   if(favourites)showLibrary();
  }
- function cover(g){
+ function createCover(g){
   const media=node("div","book-cover");media.dataset.level=g.level;
   const fallback=node("div","cover-fallback");fallback.append(node("span","cover-level",g.level),node("span","cover-title",g.name),node("span","cover-edition",g.edition));media.append(fallback);
-  const src=coverFor(g);
-  if(src){const img=node("img","cover-image");img.alt="";img.loading="lazy";img.referrerPolicy="no-referrer";img.addEventListener("error",()=>img.remove());img.src=src;media.append(img)}
   return media;
+ }
+ function syncCardCover(entry,g,priority){
+  if(initialCoversPending)return;
+  const src=coverFor(g);
+  if(entry.coverSrc===src)return;
+  entry.coverSrc=src;
+  entry.img?.remove();entry.img=null;
+  if(!src)return;
+  const img=node("img","cover-image");img.alt="";img.loading=priority>=0&&priority<4?"eager":"lazy";img.decoding="async";img.fetchPriority=priority===0?"high":"auto";img.referrerPolicy="no-referrer";
+  img.addEventListener("error",()=>{img.remove();if(entry.img===img)entry.img=null},{once:true});
+  entry.img=img;entry.media.append(img);img.src=src;
+ }
+ function syncVisibleCovers(){
+  if($("library").hidden)return;
+  let visible=0;
+  for(const g of groups){const entry=cards.get(g.key);if(!entry||entry.card.hidden)continue;syncCardCover(entry,g,visible++);}
+ }
+ function ensureCards(){
+  const grid=$("book-grid");
+  if(cards.size||emptyState)return;
+  for(const g of groups){
+   const card=node("article","book-card"),open=button("","book-open",()=>showBook(g)),media=createCover(g);
+   open.setAttribute("aria-label","Open "+g.name+", "+g.edition);open.append(media,node("span","book-name",g.name),node("span","book-edition",g.edition));
+   const summary=node("div","book-summary");const types=["book","answers","audio"].filter(role=>g.items.some(r=>r.role===role)).map(role=>roles[role]);summary.textContent=types.length?types.join(" · "):"Resource collection";
+   const save=button(saved.has(g.key)?"Saved":"Save","save-button",()=>setSaved(g,save));save.setAttribute("aria-pressed",String(saved.has(g.key)));
+   const foot=node("div","book-foot");foot.append(summary,save);card.append(open,foot);
+   cards.set(g.key,{card,media,img:null,coverSrc:null});grid.append(card);
+  }
+  emptyState=node("div","empty");emptyState.hidden=true;grid.append(emptyState);
  }
  let disposeAudio=()=>{};
  function showLibrary(){
+  viewEpoch++;
   disposeAudio();disposeAudio=()=>{};
   $("library").hidden=false;$("workspace-detail").hidden=true;$("workspace-detail").replaceChildren();updateNav();
   $("page-title").textContent=favourites?"Favourites":level==="All"?"All books":level+" "+levels[level];
   const q=query.trim().toLowerCase();
-  const filtered=groups.filter(g=>(favourites?saved.has(g.key):level==="All"||g.level===level)&&(series==="All"||g.series===series)&&(!q||[g.name,g.edition,g.level,...g.items.map(r=>r.title)].join(" ").toLowerCase().includes(q)));
-  $("result-count").textContent=filtered.length+" "+(filtered.length===1?"title":"titles");
-  const grid=$("book-grid");grid.replaceChildren();
-  if(!filtered.length){const empty=node("div","empty");empty.append(node("h2","",favourites?"No saved books":"No matching books"),node("p","",favourites?"Save books from the library to find them here.":"Try another level or series. New resources must be added to the encrypted catalogue by an administrator."));grid.append(empty);return}
-  for(const g of filtered){
-   const card=node("article","book-card"),open=button("","book-open",()=>showBook(g));
-   open.setAttribute("aria-label","Open "+g.name+", "+g.edition);open.append(cover(g),node("span","book-name",g.name),node("span","book-edition",g.edition));
-   const summary=node("div","book-summary");const types=["book","answers","audio"].filter(role=>g.items.some(r=>r.role===role)).map(role=>roles[role]);summary.textContent=types.length?types.join(" · "):"Resource collection";
-   const save=button(saved.has(g.key)?"Saved":"Save","save-button",()=>setSaved(g,save));save.setAttribute("aria-pressed",String(saved.has(g.key)));
-   const foot=node("div","book-foot");foot.append(summary,save);card.append(open,foot);grid.append(card);
+  ensureCards();
+  let count=0;
+  for(const g of groups){
+   const visible=(favourites?saved.has(g.key):level==="All"||g.level===level)&&(series==="All"||g.series===series)&&(!q||searchIndex.get(g.key).includes(q));
+   const entry=cards.get(g.key);entry.card.hidden=!visible;
+   if(visible){syncCardCover(entry,g,count);count++;}
   }
+  $("result-count").textContent=count+" "+(count===1?"title":"titles");
+  emptyState.hidden=count!==0;
+  if(!count)emptyState.replaceChildren(node("h2","",favourites?"No saved books":"No matching books"),node("p","",favourites?"Save books from the library to find them here.":"Try another level or series. New resources must be added to the encrypted catalogue by an administrator."));
  }
  function showBook(g){
+  viewEpoch++;
   disposeAudio();disposeAudio=()=>{};
   $("library").hidden=true;$("workspace-detail").hidden=false;
   const panel=$("workspace-detail");panel.replaceChildren();
@@ -384,6 +425,14 @@ async function fetchSharedCovers(fetcher=fetch){
 
  let coverSelection=groups[0]?.key||"";
  function showAdmin(){
+  const epoch=++viewEpoch;
+  if(initialCoversPending){
+   disposeAudio();disposeAudio=()=>{};
+   $("library").hidden=true;$("workspace-detail").hidden=false;
+   const panel=$("workspace-detail");panel.replaceChildren(button("Back to books","secondary",showLibrary),node("p","muted","Loading shared cover assignments…"));
+   initialCoverLoad.then(()=>{if(viewEpoch===epoch)showAdmin()});
+   return;
+  }
   disposeAudio();disposeAudio=()=>{};
   $("library").hidden=true;$("workspace-detail").hidden=false;
   const panel=$("workspace-detail");panel.replaceChildren();
@@ -463,7 +512,7 @@ async function fetchSharedCovers(fetcher=fetch){
   const prepare=button("Prepare publish file","secondary",preparePublication);
   const copy=button("Copy JSON","small-button",async()=>{try{await navigator.clipboard.writeText(payloadBox.value);pubStatus.textContent="Copied. Open GitHub, replace the file contents and commit."}catch{payloadBox.focus();payloadBox.select();pubStatus.textContent="Select and copy the JSON manually."}});copy.disabled=true;
   const edit=node("a","secondary","Open GitHub editor");edit.href="https://github.com/swiftenglish/resources/edit/main/covers.json";edit.target="_blank";edit.rel="noopener noreferrer";edit.hidden=true;
-  const refresh=button("Check published covers","small-button",async()=>{if(await refreshPublished()){showAdmin()}else{pubStatus.textContent="Unable to reload the shared catalogue. Drafts are retained."}});
+  const refresh=button("Check published covers","small-button",async()=>{const ok=await refreshPublished();if(viewEpoch!==epoch)return;if(ok){showAdmin()}else{pubStatus.textContent="Unable to reload the shared catalogue. Drafts are retained."}});
   const migrate=button("Recover existing local covers","small-button",()=>{
    if(!centralReady){pubStatus.textContent="Shared catalogue unavailable. Try Check published covers.";return}
    let count=0;for(const g of groups){const value=legacyCover(g);if(value&&!Object.hasOwn(published,g.key)&&!Object.hasOwn(drafts,g.key)&&stageDraft(g,value))count++}
@@ -479,6 +528,7 @@ async function fetchSharedCovers(fetcher=fetch){
   async function preparePublication(){
    prepare.disabled=true;
    if(!await refreshPublished()){updatePublishStatus();return}
+   if(viewEpoch!==epoch)return;
    if(!Object.keys(drafts).length){refreshEditor();return}
    const {next,conflicts}=mergeCoverDrafts(published,drafts);
    if(conflicts.length){updatePublishStatus();pubStatus.textContent="Another published change conflicts with your draft: "+conflicts.map(k=>groups.find(g=>g.key===k)?.name||k).join(", ")+". Discard/recreate those drafts before publishing.";return}
