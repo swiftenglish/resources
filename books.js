@@ -233,7 +233,11 @@ async function fetchSharedCovers(fetcher=fetch){
   const next=Object.fromEntries(Object.entries(drafts).filter(([k,d])=>!Object.hasOwn(published,k)||published[k]!==d.value));
   if(setStorage(draftKey,next))drafts=next;
  }
- async function refreshPublished(){try{published=await fetchSharedCovers();centralReady=true;reconcileDrafts();return true}catch{centralReady=false;return false}}
+ async function refreshPublished(){
+  try{published=await fetchSharedCovers();centralReady=true;reconcileDrafts();return true}
+  catch{centralReady=false;return false}
+  finally{const status=$("cover-status");if(status)status.textContent=centralReady?"":"Shared covers could not be loaded. Showing available references."}
+ }
  let initialCoversPending=true,viewEpoch=0;
  const defaultCover=g=>{
   for(const r of g.records){const sources=[r.coverImage,...(BOOK_COVER_SOURCES[r.title]||[])];for(const x of sources)if(sharedCoverValue(x)&&x)return x}
@@ -250,7 +254,6 @@ async function fetchSharedCovers(fetcher=fetch){
  let emptyState=null;
  const initialCoverLoad=refreshPublished().finally(()=>{
   initialCoversPending=false;
-  $("cover-status").textContent=centralReady?"":"Shared covers could not be loaded. Showing available references.";
   syncVisibleCovers();
  });
  const legacyCover=g=>g.ids.map(id=>old.coverOverrides?.[id]).find(x=>x&&sharedCoverValue(x))||"";
