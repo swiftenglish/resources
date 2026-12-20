@@ -60,14 +60,23 @@
   input.addEventListener('input',autoUnlock);
   input.focus();
   const decode=b64=>Uint8Array.from(atob(b64),char=>char.charCodeAt(0));
-  let payloadPromise;
-  async function payload(){
-    if(!payloadPromise)payloadPromise=fetch('protected.json',{cache:'no-store'}).then(r=>{
+  const CATALOGUE_FILES=['protected.json','catalogue-supplement.json','catalogue-supplement-2.json','catalogue-supplement-3.json'];
+  const encryptedRequests=new Map();
+  function fetchEncrypted(name){
+    if(encryptedRequests.has(name))return encryptedRequests.get(name);
+    const controller=new AbortController();
+    const timer=setTimeout(()=>controller.abort(),15000);
+    const request=fetch(name,{cache:'no-store',signal:controller.signal}).then(r=>{
       if(!r.ok)throw Error('Encrypted catalogue unavailable. Contact the portal administrator.');
       return r.json();
-    });
-    return payloadPromise;
+    }).catch(()=>{
+      encryptedRequests.delete(name);
+      throw Error('Encrypted catalogue unavailable. Check your connection and try again.');
+    }).finally(()=>clearTimeout(timer));
+    encryptedRequests.set(name,request);
+    return request;
   }
+  function payloads(){return Promise.all(CATALOGUE_FILES.map(fetchEncrypted))}
   // Client-side defence in depth while the public encrypted catalogue is being rebuilt.
   // Only SHA-256 hashes are published here; raw resource IDs remain in the private repository.
   const VERIFIED_DRIVE_HASHES=new Set([
@@ -278,13 +287,9 @@
     throw Error('Invalid decrypted catalogue.');
   }
   async function unlock(password){
-    const base=await decryptCatalogue(await payload(),password);
-    const files=['catalogue-supplement.json','catalogue-supplement-2.json','catalogue-supplement-3.json'];
-    const extras=await Promise.all(files.map(async name=>{
-      const response=await fetch(name,{cache:'no-store'});
-      if(!response.ok)throw Error('Encrypted catalogue unavailable. Contact the portal administrator.');
-      return decryptCatalogue(await response.json(),password);
-    }));
+    const [main,...supplements]=await payloads();
+    const base=await decryptCatalogue(main,password);
+    const extras=await Promise.all(supplements.map(p=>decryptCatalogue(p,password)));
     const additions=extras.flatMap(extra=>Array.isArray(extra)?extra:extra.rows);
     if(!Array.isArray(additions))throw Error('Invalid encrypted catalogue supplement.');
     const managed=row=>['A2','B1','B2','C1','C2'].includes(String(row.level||'').toUpperCase())&&/(compact|complete|trainer|ready\s+for\s+c2)/i.test(String(row.title||''));
@@ -302,7 +307,7 @@
       window.SWIFT_CATALOGUE=await unlock(input.value);
       input.value='';
       const app=document.createElement('script');
-      app.src='books.js?v=20261220-books-only';
+      app.src='books.js?v=20261220-optimised';
       app.onerror=()=>{message.textContent='Unable to load portal. Reload the page.';};
       app.onload=()=>{
         document.documentElement.classList.remove('swift-locked');screen.remove();
@@ -320,4 +325,6 @@
       busy=false;input.value='';input.disabled=false;button.disabled=false;pad.querySelectorAll('button').forEach(b=>b.disabled=false);input.focus();
     }
   });
+  // Fetch only the public encrypted bytes while the user enters the PIN.
+  payloads().catch(()=>{});
 })();
