@@ -1,6 +1,7 @@
 /** PIN-unlock client for encrypted Swift English resource catalogue. */
 (() => {
   'use strict';
+  if(document.documentElement.dataset.startView!=='books'){location.replace('index.html');return;}
   document.documentElement.classList.add('swift-locked');
   const style=document.createElement('style');
   style.textContent=[
@@ -29,7 +30,7 @@
   screen.setAttribute('role','dialog');screen.setAttribute('aria-modal','true');
   screen.setAttribute('aria-label','Staff PIN');
   screen.innerHTML='<div class="panel"><img src="logo.png" alt="Swift English School">'
-    +'<h1>'+(document.documentElement.dataset.startView==='books'?'Swift Books':'Teacher library')+'</h1><p>Enter your four-digit staff PIN.</p>'
+    +'<h1>'+'Swift Books'+'</h1><p>Enter your four-digit staff PIN.</p>'
     +'<form id="swift-unlock"><label for="swift-password">Staff PIN</label>'
     +'<input id="swift-password" type="password" autocomplete="off" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required autofocus>'
     +'<div class="pin-pad" id="swift-pin-pad" aria-label="Numeric keypad"></div><button type="submit">Unlock</button><div class="message" role="status" aria-live="polite" id="swift-message"></div></form>'
@@ -301,7 +302,7 @@
       window.SWIFT_CATALOGUE=await unlock(input.value);
       input.value='';
       const app=document.createElement('script');
-      app.src=document.documentElement.dataset.startView==='books'?'books.js?v=20261220-audio':'app.js?v=20261219-catalogue';
+      app.src='books.js?v=20261220-books-only';
       app.onerror=()=>{message.textContent='Unable to load portal. Reload the page.';};
       app.onload=()=>{
         document.documentElement.classList.remove('swift-locked');screen.remove();
