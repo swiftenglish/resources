@@ -294,7 +294,7 @@
       window.SWIFT_CATALOGUE=await unlock(input.value);
       input.value='';
       const app=document.createElement('script');
-      app.src='books.js?v=20261220-polished';
+      app.src='books.js?v=20261224-motion-v11';
       app.onerror=()=>{message.textContent='Unable to load portal. Reload the page.';};
       app.onload=()=>{
         document.documentElement.classList.remove('swift-locked');screen.remove();
