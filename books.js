@@ -287,6 +287,7 @@ async function fetchSharedCovers(fetcher=fetch){
   entry.img?.remove();entry.img=null;
   if(!src)return;
   const img=node("img","cover-image");img.alt="";img.loading=priority>=0&&priority<4?"eager":"lazy";img.decoding="async";img.fetchPriority=priority===0?"high":"auto";img.referrerPolicy="no-referrer";
+  img.addEventListener("load",()=>{if(entry.img===img)img.classList.add("swift-cover-ready")},{once:true});
   img.addEventListener("error",()=>{img.remove();if(entry.img===img)entry.img=null},{once:true});
   entry.img=img;entry.media.append(img);img.src=src;
  }
