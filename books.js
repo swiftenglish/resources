@@ -365,6 +365,7 @@ async function fetchSharedCovers(fetcher=fetch){
      if(activeAudio){activeAudio.pause();activeAudio.removeAttribute("src");activeAudio.load();activeAudio=null}
      playback.replaceChildren();
      const frame=node("iframe","audio-preview");frame.title=track.name;frame.src=driveAudioLink(track,true);frame.setAttribute("allow","autoplay");playback.append(frame);
+     status.textContent="Recording selected. Use the Drive player."
     }
     player.append(label,playback,open);
     const src=driveAudioMedia(track);
@@ -394,7 +395,7 @@ async function fetchSharedCovers(fetcher=fetch){
    async function loadPage(first){
     const folder=stack[stack.length-1];if(!folder||closed||request)return;
     const current=++serial,controller=new AbortController();request=controller;
-    const timeout=setTimeout(()=>controller.abort(),12000);more.disabled=true;
+    const timeout=setTimeout(()=>controller.abort(),12000);more.disabled=true;more.textContent="Loading…";entries.setAttribute("aria-busy","true");
     status.textContent="Loading recordings…";
     try{
      const result=await listDriveAudio(folder,pageToken,controller.signal);
@@ -408,7 +409,7 @@ async function fetchSharedCovers(fetcher=fetch){
      more.hidden=false;more.textContent="Retry";
     }finally{
      clearTimeout(timeout);
-     if(current===serial){request=null;more.disabled=false;if(more.textContent!=="Retry"||pageToken)more.textContent="Load more"}
+     if(current===serial){request=null;more.disabled=false;entries.setAttribute("aria-busy","false")}
     }
    }
    showRoots();
