@@ -14,3 +14,6 @@ This is a targeted refinement of the existing Montserrat library and light/dark 
 - Move Favourites beside All books, keep series filters in a horizontally scrollable row on compact screens, tighten the library chrome and retain the two-column cover grid.
 - Reduce mobile reader padding and use dynamic viewport sizing. Explicit Preview actions bring the reader into view on stacked layouts; Back to books returns focus to the opened title. Drive URLs, access controls, audio logic and cover publication are unchanged.
 - Browser QA remains required; no production deployment is implied by this source branch.
+
+## Classroom audio
+- Preserve the audio browser and dock within the opened book when changing material tabs; close and release media on leaving the book. Direct audio supports seek, speed, repeat and local position resume. Previous/next use the loaded folder queue captured on selection; search only filters loaded items. Drive previews retain native controls and truthful fallback. No permission changes or dependencies.
