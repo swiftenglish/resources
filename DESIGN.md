@@ -8,3 +8,9 @@ This is a targeted refinement of the existing Montserrat library and light/dark 
 - The PIN gate, encrypted catalogue, resource ownership checks, Google Drive permissions, cover drafts, published cover assignments and admin publication workflow are unchanged. Only the script cache reference changes in gate.js.
 - Maintain matching public/private interface code and retain repository-specific markup. Never publish private catalogue files. No new dependencies, remote services, or access changes.
 - Verification required: desktop and mobile light/dark cover grids, missing/slow/failed images, keyboard and reduced motion, real audio browsing/pagination/retry and Drive playback in an authorised session. Source and isolated tests do not establish live playback or deployment success.
+
+## Mobile library and favourites
+- Replace the Save/Saved text control with an outlined/filled heart, a 44px native toggle, a stable edition-specific accessible label and aria-pressed state. Preserve the existing favourites storage and migration. On removal in the Favourites view, restore keyboard focus to a remaining heart or the Favourites navigation.
+- Move Favourites beside All books, keep series filters in a horizontally scrollable row on compact screens, tighten the library chrome and retain the two-column cover grid.
+- Reduce mobile reader padding and use dynamic viewport sizing. Explicit Preview actions bring the reader into view on stacked layouts; Back to books returns focus to the opened title. Drive URLs, access controls, audio logic and cover publication are unchanged.
+- Browser QA remains required; no production deployment is implied by this source branch.
