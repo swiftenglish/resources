@@ -269,10 +269,28 @@ async function fetchSharedCovers(fetcher=fetch){
   $("saved-nav").setAttribute("aria-pressed",String(favourites));
   document.querySelectorAll("[data-series]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.series===series)));
  };
+ function createFavouriteHeart(){
+  const ns="http://www.w3.org/2000/svg";
+  const svg=document.createElementNS(ns,"svg"),path=document.createElementNS(ns,"path");
+  svg.setAttribute("viewBox","0 0 24 24");svg.setAttribute("aria-hidden","true");svg.setAttribute("focusable","false");
+  path.setAttribute("d","M12 20.5 4.7 13.2C.5 9 3.4 3.5 7.8 4.1c1.8.2 3.2 1.2 4.2 2.7 1-1.5 2.4-2.5 4.2-2.7 4.4-.6 7.3 4.9 3.1 9.1L12 20.5Z");
+  svg.append(path);return svg;
+ }
+ function syncFavourite(g,b){
+  b.setAttribute("aria-pressed",String(saved.has(g.key)));
+  b.title=saved.has(g.key)?"Remove from favourites":"Add to favourites";
+ }
  function setSaved(g,b){
   if(saved.has(g.key))saved.delete(g.key);else saved.add(g.key);
-  setStorage(savedKey,[...saved]);b.textContent=saved.has(g.key)?"Saved":"Save";b.setAttribute("aria-pressed",String(saved.has(g.key)));
-  if(favourites)showLibrary();
+  setStorage(savedKey,[...saved]);syncFavourite(g,b);
+  if(favourites){
+   const hadFocus=document.activeElement===b;
+   showLibrary();
+   if(hadFocus&&!saved.has(g.key)){
+    const next=[...cards.values()].find(entry=>!entry.card.hidden);
+    (next?.card.querySelector(".favourite-button")||$("saved-nav")).focus();
+   }
+  }
  }
  function createCover(g){
   const media=node("div","book-cover");media.dataset.level=g.level;
@@ -303,7 +321,9 @@ async function fetchSharedCovers(fetcher=fetch){
    const card=node("article","book-card"),open=button("","book-open",()=>showBook(g)),media=createCover(g);
    open.setAttribute("aria-label","Open "+g.name+", "+g.edition);open.append(media,node("span","book-name",g.name),node("span","book-edition",g.edition));
    const summary=node("div","book-summary");const types=["book","answers","audio"].filter(role=>g.items.some(r=>r.role===role)).map(role=>roles[role]);summary.textContent=types.length?types.join(" · "):"Resource collection";
-   const save=button(saved.has(g.key)?"Saved":"Save","save-button",()=>setSaved(g,save));save.setAttribute("aria-pressed",String(saved.has(g.key)));
+   const save=button("","save-button favourite-button",()=>setSaved(g,save));
+   save.setAttribute("aria-label","Favourite "+g.name+", "+g.edition);
+   save.append(createFavouriteHeart());syncFavourite(g,save);
    const foot=node("div","book-foot");foot.append(summary,save);card.append(open,foot);
    cards.set(g.key,{card,media,img:null,coverSrc:null});grid.append(card);
   }
@@ -325,22 +345,23 @@ async function fetchSharedCovers(fetcher=fetch){
   }
   $("result-count").textContent=count+" "+(count===1?"title":"titles");
   emptyState.hidden=count!==0;
-  if(!count)emptyState.replaceChildren(node("h2","",favourites?"No saved books":"No matching books"),node("p","",favourites?"Save books from the library to find them here.":"Try another level or series. New resources must be added to the encrypted catalogue by an administrator."));
+  if(!count)emptyState.replaceChildren(node("h2","",favourites?"No favourites":"No matching books"),node("p","",favourites?"Tap a heart beside any book to add it to your favourites.":"Try another level or series. New resources must be added to the encrypted catalogue by an administrator."));
  }
  function showBook(g){
   viewEpoch++;
   disposeAudio();disposeAudio=()=>{};
   $("library").hidden=true;$("workspace-detail").hidden=false;
   const panel=$("workspace-detail");panel.replaceChildren();
-  const top=node("div","detail-top"),back=button("Back to books","secondary",()=>showLibrary()),title=node("div","detail-title");title.append(node("h1","",g.name),node("p","muted",g.level+" · "+g.edition));top.append(back,title);panel.append(top);
+  const top=node("div","detail-top"),back=button("Back to books","secondary",()=>{showLibrary();cards.get(g.key)?.card.querySelector(".book-open")?.focus()}),title=node("div","detail-title");title.append(node("h1","",g.name),node("p","muted",g.level+" · "+g.edition));top.append(back,title);panel.append(top);
   const body=node("div","reader-layout"),reader=node("section","reader"),materials=node("aside","materials");
   reader.setAttribute("aria-label","Document preview");materials.setAttribute("aria-label","Book materials");
   const toolbar=node("div","reader-toolbar"),readerTitle=node("strong","","Student's book"),openDrive=node("span","muted","");toolbar.append(readerTitle,openDrive);
   const preview=node("div","preview");const placeholder=()=>{preview.replaceChildren();const e=node("div","empty");e.append(node("h2","","Open a resource"),node("p","","Choose a student book or answer key. Google Drive permissions apply."));preview.append(e)};placeholder();
-  const showFile=(r)=>{
+  const showFile=(r,reveal=false)=>{
    const src=previewUrl(r.url);readerTitle.textContent=r.title;openDrive.replaceChildren(link("Open in Drive",r.url));preview.replaceChildren();
    if(src){const frame=node("iframe","document-frame");frame.title=r.title;frame.src=src;frame.setAttribute("allowfullscreen","");preview.append(frame)}
    else{const empty=node("div","empty");empty.append(node("h2","","Open in Google Drive"),node("p","","This resource does not have an embedded file preview."),link("Open resource",r.url));preview.append(empty)}
+   if(reveal&&window.matchMedia("(max-width:1000px)").matches){readerTitle.tabIndex=-1;readerTitle.focus({preventScroll:true});reader.scrollIntoView({block:"start"});}
   };
   reader.append(toolbar,preview);
   const tabs=node("div","material-tabs"),list=node("div","material-list");materials.append(node("h2","","Materials"),tabs,list);
@@ -421,7 +442,7 @@ async function fetchSharedCovers(fetcher=fetch){
    const items=g.items.filter(r=>r.role===role);
    if(!items.length){const e=node("div","small-empty");e.textContent="No "+roles[role].toLowerCase()+" indexed for this edition. Check the book collection or ask the administrator.";list.append(e);return}
    if(role==="audio"){showAudio(items);return}
-   for(const r of items){const row=node("div","material-row");row.append(node("span","resource-title",r.title));if(previewUrl(r.url))row.append(button("Preview","small-button",()=>showFile(r)));row.append(link("Open in Drive",r.url));list.append(row)}
+   for(const r of items){const row=node("div","material-row");row.append(node("span","resource-title",r.title));if(previewUrl(r.url))row.append(button("Preview","small-button",()=>showFile(r,true)));row.append(link("Open in Drive",r.url));list.append(row)}
   }
   for(const role of ["book","answers","audio","collection","extras"]){const b=button(roles[role],"material-tab",()=>showRole(role));b.dataset.role=role;tabs.append(b)}
   showRole("book");const initial=g.items.find(r=>r.role==="book"&&previewUrl(r.url));if(initial)showFile(initial);
